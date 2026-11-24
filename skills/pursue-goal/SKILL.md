@@ -29,7 +29,7 @@ When `/kairos:pursue-goals` drives this file — several goals, one shared tree 
 ## Cardinal rules (do not break)
 
 1. **Read `./spec.md`, then `GOAL.md`, before anything else.** `spec.md` missing → "run `/kairos:init` first". Goal missing → list the goals that exist. `measure.sh` missing → "run `/kairos:create-goal` again": a goal without a yardstick cannot be pursued.
-2. **One session, one tree, decided before the first token.** You never change directory mid-run and never create the tree you stand in. Under `epic_shared` the tree is a raw worktree `/kairos:worktree {slug} --raw` built from the main clone before this session existed; Preflight refuses to run from anywhere else.
+2. **One session, one tree, decided before the first token.** You never change directory mid-run and never create the tree you stand in. Under `epic_shared` the tree is the goal worktree `/kairos:worktree {slug} --goal` built from the main clone before this session existed; Preflight refuses to run from anywhere else.
 3. **The contract is locked.** `GOAL.md` and `measure.sh` are hashed at Preflight and re-hashed after every agent returns. A changed hash is an alarm, whoever changed it. If an assertion is wrong, the run stops and the user rewrites it — an agent never does.
 4. **The yardstick is yours to run, and it is the only score.** After every generator round *you* run `sh {GOAL_DIR}/measure.sh` and record its lines. A `CLAIMS_DONE` you cannot reproduce is a `CONTINUE`.
 5. **Signals feed, alarms stop.** A FAIL row, a red test, a review finding, a defect the evaluator found are **signals**: written to the run files and handed to the next round. An **alarm** stops the run and ends your turn on a question: a hash mismatch; a change outside the declared `services` (`{GOAL_DIR}` aside); an invariant still FAIL on the round *after* the one that first reported it; a High/Critical security finding; `BLOCKED` from any agent; budget out; stall. Alarms are not overridable by any token.
@@ -117,13 +117,11 @@ The mode override changes topology only. **Nothing that reads the diff — the y
 
 **Step 1 — the tree.** `WORK = $(git rev-parse --show-toplevel)`; `GOAL_DIR = {WORK}/{spec.project_management_dir}/goals/{slug}`. Then, by effective mode:
 
-- **`epic_shared`** → the dynamic context must say `LINKED-WORKTREE`, the directory basename must be `{spec.worktree_prefix}-{slug}` and the branch `feature/{slug}` — what `/kairos:worktree {slug} --raw` builds. `MAIN-CLONE` → **stop**, create nothing, print:
+- **`epic_shared`** → the dynamic context must say `LINKED-WORKTREE`, the directory basename must be `{spec.worktree_prefix}-{slug}` and the branch `feature/{slug}` — what `/kairos:worktree {slug} --goal` (or `--raw`) builds. `MAIN-CLONE` → **stop**, create nothing, print:
   > ⛔ `/kairos:pursue-goal` runs **inside** the goal's worktree, and this session is in the main clone. Kairos does not move a running session between trees.
   > ```
   > git add {pm}/goals/{slug} && git commit -m "goal({slug}): contract and yardstick"   # if not committed yet — a worktree carries only committed content
-  > /kairos:worktree {slug} --raw
-  > cd {worktree_prefix}-{slug} && claude
-  > /kairos:pursue-goal {slug}
+  > /kairos:worktree {slug} --goal      # then paste the launch line it prints into a second terminal
   > ```
   > Or, without a worktree for this run: `/kairos:pursue-goal {slug} worktree_mode:in_place`
   Another worktree's name or branch → **stop and say which tree you are in**. `NOT-A-REPO` → stop in every mode.
@@ -281,7 +279,7 @@ On a soft stop, replace the last three lines with the state of the tree (still u
 |---|---|
 | `spec.md` / `GOAL.md` / `measure.sh` missing | Stop; name the command that creates it. |
 | Goal not `ready`, or open questions | Stop; a loop does not settle an ambiguity. |
-| `epic_shared` from the main clone, or another goal's worktree | Block (Preflight step 1); print the `/kairos:worktree … --raw` pair; never `cd`. |
+| `epic_shared` from the main clone, or another goal's worktree | Block (Preflight step 1); print the `/kairos:worktree … --goal` flow; never `cd`. |
 | Unknown token or value | Stop and ask; never fall back silently. |
 | Broken yardstick row (`rc=127`, `no such path`) | Stop and ask — the row is the user's. |
 | Lock mismatch, out-of-scope path, invariant FAIL twice, `BLOCKED`, High/Critical security, stall | Alarm: end the turn on `go / abort`; no `Agent` call before the answer. |

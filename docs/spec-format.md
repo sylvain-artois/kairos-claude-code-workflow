@@ -155,10 +155,23 @@ Exactly one of the two fields below MUST be set (XOR):
 |---|---|---|---|---|
 | `worktree_mode` | yes | enum | `off` | `epic_shared` \| `in_place` \| `off` |
 | `worktree_prefix` | when `worktree_mode != off` | string | — | Prefix for the worktree directory name; final name is `{worktree_prefix}-epic-{slug}` |
+| `worktree_setup_command` | optional | string | — | Run by `/kairos:worktree` from the main clone once a tree is created or joined and seeded — typically starts that tree's own stack. Placeholders `{worktree}` (absolute path) and `{worktree_id}`. Must be idempotent; a failure stops the handoff. `--no-setup` skips it |
+| `worktree_env_command` | optional | string | — | Prints `export NAME=value` lines for one tree's stack (same placeholders). `/kairos:worktree` puts `eval "$(…)"` into the launch line it prints, so the session, its agents and every `measure.sh` inherit them — this is how a goal's `MEASURE_*` variables reach a tree served on other ports |
+| `worktree_teardown_command` | optional | string | — | Run by `/kairos:worktree --teardown` before the tree is removed — stops what `worktree_setup_command` started. A failure is reported, not blocking |
 
 - `off` — no worktree, no new branch. Work happens directly in the current working tree on the current branch. Suited to teams that manage their own branching outside Kairos.
 - `in_place` — no worktree. Kairos creates a new branch per story (`feature/story-{NNN}-{slug}`) from `default_branch` and works in the current tree. Suited to single-tree workflows that still want one branch per story.
 - `epic_shared` — all stories of one epic share a single worktree and a single branch (`feature/epic-{slug}`). The worktree is created on the first story of the epic and torn down when the last story of the epic closes. Suited to multi-story epics where Claude Code context should persist across stories.
+
+**One stack per tree (optional).** A project that can run a second copy of its stack — its own Compose project, ports shifted by a slot — declares the three `worktree_*_command` fields above, usually as subcommands of one project script:
+
+```markdown
+- **worktree_setup_command**: scripts/stack-per-tree.sh up {worktree}
+- **worktree_env_command**: scripts/stack-per-tree.sh env {worktree}
+- **worktree_teardown_command**: scripts/stack-per-tree.sh down {worktree}
+```
+
+where `env` prints, for example, `export MEASURE_BASE_URL=http://localhost:4331` and `export MEASURE_API_URL=http://localhost:8111`. Kairos never computes a port: it runs the commands and carries their output into the session.
 
 When `worktree_mode != off`, story branches are created by `/kairos:implement-story`; commits and push are handled by `/kairos:close-story`. Under `epic_shared` the worktree itself is created and torn down by `/kairos:worktree`, from the main clone, either side of the session that runs the epic.
 

@@ -5,6 +5,37 @@ All notable changes to Kairos are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`/kairos:worktree {slug} --goal [goal…]`** prepares the tree a goal run needs, from the
+  main clone. It builds the same tree as `--raw`, the one `/kairos:pursue-goal` and
+  `/kairos:pursue-goals` check for. Before creating anything, it refuses a goal that is not
+  committed on the base. It copies into the tree the gitignored paths a goal's `GOAL.md` cites,
+  such as a design export or a fixture dump, and only those. It ends by printing one line to
+  paste into a second terminal, `cd {tree} && claude "/kairos:pursue-goal {slug}"`
+  (`pursue-goals {slug} {goals…}` for several goals). It never edits `GOAL.md` or `measure.sh`.
+- **One stack per tree, declared in the root spec.** Three optional fields:
+  - `worktree_setup_command` runs once a tree is created or joined;
+  - `worktree_env_command` is evaluated in the printed launch line;
+  - `worktree_teardown_command` runs on `--teardown`.
+
+  All three take `{worktree}` and `{worktree_id}` placeholders. A project that can serve a
+  second copy of its stack on other ports starts it there, and exports the `MEASURE_*`
+  variables a goal's yardstick reads. `--no-setup` skips the setup command.
+
+### Changed
+
+- **`/kairos:create-goal` names every endpoint through a variable.** Until now only `BASE`
+  could be overridden. Every other endpoint a row needs (API origin, database URL, container
+  name) now gets its own `NAME=${MEASURE_NAME:-default}` preamble line, and `GOAL.md` names
+  the origin as `$BASE` rather than a port. A locked yardstick then measures whichever stack
+  the session exports, with no edit to the goal. The evaluator navigates to `$BASE` as
+  resolved in its environment.
+- The goal flows printed by `create-goal`, `pursue-goal`, `pursue-goals` and `docs/goals.md`
+  now use `/kairos:worktree … --goal`. Trees built with `--raw` are still accepted.
+
 ## [2.2.0] - 2026-10-23
 
 ### Fixed

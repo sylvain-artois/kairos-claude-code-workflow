@@ -1,6 +1,6 @@
 ---
 name: worktree
-description: Create, join, or tear down a Kairos worktree from the main clone — the entry point of every epic_shared run
+description: Create, join, or tear down a Kairos worktree from the main clone — the entry point of every epic_shared run, epics, waves and goals alike
 disable-model-invocation: true
 allowed-tools: Bash
 ---
@@ -13,6 +13,8 @@ This command exists because of one rule, and the rule is the whole point:
 
 A worktree is not a directory you reach into from somewhere else; it is a directory you **work from**. So this command prepares the tree and then **hands you back the two lines to type**. It does not enter the worktree, and it never starts the run itself. `/kairos:implement-epic` and `/kairos:implement-wave` are launched by you, from a new session, inside the tree this command just made.
 
+`--goal` does the same for the goal flow: the tree `/kairos:pursue-goal` (one goal) or `/kairos:pursue-goals` (several) expects, the gitignored files the goals cite, and the one line that starts the run.
+
 Everything downstream depends on that: a code review, a security review, a test command and every tool that reads the working directory all see the right tree **by construction**, because there is never a moment when the working directory is wrong.
 
 ## Usage
@@ -21,6 +23,9 @@ Everything downstream depends on that: a code review, a security review, a test 
 /kairos:worktree {slug}                           # create or join an EPIC worktree — the default
 /kairos:worktree {slug} --wave                    # same, for a wave
 /kairos:worktree {slug} --raw                     # a plain exploration worktree — no epic, no wave
+/kairos:worktree {slug} --goal                    # the tree for /kairos:pursue-goal {slug}
+/kairos:worktree {slug} --goal {goal-a} {goal-b}  # the tree for /kairos:pursue-goals {slug} {goal-a} {goal-b}
+/kairos:worktree {slug} --no-setup                # skip worktree_setup_command (the tree's stack is already up)
 /kairos:worktree {slug} --base {branch}           # branch from something other than default_branch
 /kairos:worktree {slug} --teardown                # remove it: containers, images, worktree, branch, memory link
 ```
@@ -32,10 +37,13 @@ Everything downstream depends on that: a code review, a security review, a test 
 | epic | *(default)* | `epic-{slug}` | `{spec.worktree_prefix}-epic-{slug}` | `feature/epic-{slug}` |
 | wave | `--wave` | `wave-{slug}` | `{spec.worktree_prefix}-wave-{slug}` | `feature/wave-{slug}` |
 | raw | `--raw` | `{slug}` | `{spec.worktree_prefix}-{slug}` | `feature/{slug}` |
+| goal | `--goal [goal…]` | `{slug}` | `{spec.worktree_prefix}-{slug}` | `feature/{slug}` |
 
 **Prefixing is idempotent.** A slug that already carries its kind's prefix is not prefixed twice: `17-views` and `epic-17-views` both name `{prefix}-epic-17-views` on `feature/epic-17-views`. This matters because the operator arrives with either spelling — the bare epic slug they have in mind and that every executive command prints back, or a prefixed name read off an existing directory or branch — and both must land on one tree rather than two. `{worktree_id}` is the **full prefixed name**: it is the isolation slug `worktree_test_command` uses to namespace its test container, and the prefix teardown prunes images by.
 
 A worktree that serves neither an epic nor a wave stays a first-class use — that is what `--raw` is for: `/kairos:worktree spike-pg-upgrade --raw`.
+
+**A goal tree is a raw tree, plus three things.** `--goal` names the tree exactly as `--raw` does — that is the name `/kairos:pursue-goal` and `/kairos:pursue-goals` check at their Preflight, so either flag builds a tree they accept. What `--goal` adds: it verifies every goal is committed on the base before the tree exists (Phase 1e), copies into the tree the gitignored paths the goals cite (Phase 4), and prints the exact launch line (Phase 5). The goals are the slugs after `--goal`; with none, the one goal is `{slug}`. One goal → `/kairos:pursue-goal`; several → `/kairos:pursue-goals {slug} {goals…}`, where `{slug}` is the run slug.
 
 ## Cardinal rules (do not break)
 
@@ -43,8 +51,9 @@ A worktree that serves neither an epic nor a wave stays a first-class use — th
 2. **This command runs from the main clone, and nowhere else.** If the session's working directory is a linked worktree, **stop** — do not create, do not tear down. Print the path of the main clone and the command to run there. Git will happily do both from inside a worktree, and that is the problem: creating one yields a tree whose sibling paths and memory slug are computed from the wrong root, and `--teardown` **succeeds** in deleting the directory the session is standing in, leaving every later command failing with `getcwd: cannot access parent directories`.
 3. **Idempotent by construction.** Run twice on the same slug and the second run **joins**: it re-links memory, re-seeds files, and prints the handoff. It never resets a branch, never discards work, never recreates a tree that exists.
 4. **Never `--force`, never `rm -rf`.** `git worktree remove` refuses a tree with modified or untracked files (`fatal: … use --force to delete it`), and that refusal is a feature: surface it, show what is dirty, and ask. The user decides. Note what git does **not** refuse — unpushed commits, and removing the current tree; those two checks are ours, below.
-5. **Create, then hand off. Never run the epic.** Do not invoke `/kairos:implement-epic`, `/kairos:implement-wave`, or `/kairos:implement-story` from here. Print the two lines and stop — the operator opens the new session.
-6. **English only** — all code, comments, and output.
+5. **Create, then hand off. Never run the epic.** Do not invoke `/kairos:implement-epic`, `/kairos:implement-wave`, `/kairos:implement-story`, `/kairos:pursue-goal` or `/kairos:pursue-goals` from here.
+6. **Never edit a goal.** `GOAL.md` and `measure.sh` are locked by `/kairos:pursue-goal` at its Preflight. A goal that names its endpoints through `MEASURE_*` variables runs unchanged against any tree's stack (`worktree_env_command`, Phase 5); one that hard-codes a port is fixed on `{spec.default_branch}` by its author, never rewritten here. Print the two lines and stop — the operator opens the new session.
+7. **English only** — all code, comments, and output.
 
 ---
 
@@ -62,9 +71,9 @@ test "$(git rev-parse --absolute-git-dir 2>/dev/null)" = "$(cd "$(git rev-parse 
 test -f ./spec.md && echo "spec.md found" || echo "MISSING: run /kairos:init first"
 ```
 
-### worktree_prefix / default_branch / project_management_dir (from spec)
+### worktree_prefix / default_branch / project_management_dir / setup, env and teardown commands (from spec)
 ```!
-for k in worktree_prefix default_branch project_management_dir; do
+for k in worktree_prefix default_branch project_management_dir worktree_setup_command worktree_env_command worktree_teardown_command; do
   v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//')
   echo "$k: ${v:-<unset>}"
 done
@@ -99,10 +108,10 @@ git status --porcelain -- "$PM" 2>/dev/null | head -40
 ## Phase 0 — Resolve the slug and the paths
 
 1. **Slug.** `SLUG` = first token of `$ARGUMENTS`. Missing → **stop and ask**; never invent one, and never expand an empty argument into "the obvious epic".
-2. **Flags.** `--wave`, `--raw`, `--base {branch}` (default: `{spec.default_branch}`), `--teardown`. `--wave` and `--raw` together → stop and ask. Anything else → stop and ask.
-3. **Kind, and the derived name.** Default kind is `epic`; `--wave` makes it `wave`; `--raw` makes it none. Prefix the slug with the kind **unless it already starts with that prefix** — the operator may have typed either form, and both must resolve to one tree:
+2. **Flags.** `--wave`, `--raw`, `--goal [goal…]`, `--base {branch}` (default: `{spec.default_branch}`), `--no-setup`, `--teardown`. More than one of `--wave` / `--raw` / `--goal` → stop and ask. Bare tokens after `--goal` are the goal slugs, in execution order (`GOALS`; empty → `GOALS = {slug}`); a bare token anywhere else → stop and ask. Anything else → stop and ask.
+3. **Kind, and the derived name.** Default kind is `epic`; `--wave` makes it `wave`; `--raw` and `--goal` make it none. Prefix the slug with the kind **unless it already starts with that prefix** — the operator may have typed either form, and both must resolve to one tree:
    ```bash
-   KIND=epic                      # or wave, or empty for --raw
+   KIND=epic                      # or wave, or empty for --raw and --goal
    case "$KIND" in
      "")  WT_ID="$SLUG" ;;
      *)   case "$SLUG" in "$KIND-"*) WT_ID="$SLUG" ;; *) WT_ID="$KIND-$SLUG" ;; esac ;;
@@ -149,6 +158,20 @@ grep -qF '${CONTAINER_ENV_PREFIX}' "$REPO_ROOT/{compose}" || echo "NOT PREFIXED:
 Here this is a **warning**, listing every unprefixed file and pointing at `/kairos:setup-worktree-isolation` — this command does not know which services a future run will touch, so it cannot fairly block on a service nobody will test. The **hard gate stays where the story list is known**: `/kairos:implement-epic` Phase 1 and `/kairos:implement-story` Phase 2a-bis still refuse to run when an *impacted* service is unprefixed. Nothing is relaxed; the warning simply arrives early enough to be fixed before you open the session.
 
 Services without `worktree_test_command` skip the check.
+
+**(e) `--goal` only — every goal committed on the base, hard block.** The same reason as (b), sharper: `/kairos:pursue-goal` stops on a missing `GOAL.md` only once the tree exists and the session is open in it. Check the base the tree will be cut from, not the working tree:
+
+```bash
+# BASE_REF = --base, default {spec.default_branch}; for each {g} in GOALS:
+for f in GOAL.md measure.sh; do
+  git cat-file -e "$BASE_REF:{pm}/goals/{g}/$f" 2>/dev/null || echo "MISSING on $BASE_REF: {pm}/goals/{g}/$f"
+done
+git cat-file -e "$BASE_REF:{pm}/goals/done/{g}/GOAL.md" 2>/dev/null && echo "ARCHIVED: {g}"
+```
+
+Any `MISSING` → **stop**, list them, and print the fix: `git add {pm}/goals/{g} && git commit -m "goal({g}): contract and yardstick"` on `$BASE_REF`, then re-run. `ARCHIVED` → say the goal is already achieved and drop it from `GOALS` (stop if none is left). When the branch already exists (a join), check the branch instead of the base — it is what the tree carries.
+
+Also warn — never block — when a goal's `measure.sh` names a `localhost:` port outside a `${…:-…}` default: `grep -nE 'localhost:[0-9]+' … | grep -v ':-'`. Such a goal measures the main clone's stack from any tree; Phase 5 says so next to the launch line.
 
 **(d) Service specs that outgrew their budget — offer compaction, block nothing.** Kairos publishes a soft budget of `spec_line_budget` lines per `{service}/spec.md` (default 180) and ships `/kairos:spec {service} compact` to get back under it without losing facts. Every `/kairos:close-story` appends to a spec from its diff, so specs only ever grow — and a command you have to *remember* to run is a command nobody runs.
 
@@ -250,6 +273,38 @@ fi
 
 It counts in the `Seeded:` total of Phase 5. Same rule as the service seeds: the main checkout is the source of truth, and a re-run overwrites — a rule added in the worktree's copy is lost, so add it in the main clone.
 
+**`--goal` only: the gitignored paths the goals cite.** A goal's `Terrain` often points at material that is never committed — a design export, a fixture dump, a reference dataset. The generator will look for it in the tree and find nothing. Copy every path a goal's `GOAL.md` cites in backticks **that exists in the main clone and that git ignores** — committed paths are already in the tree, and anything else is not this command's to copy:
+
+```bash
+for g in $GOALS; do grep -ohE '`[^` ]+`' "$WORK/{pm}/goals/$g/GOAL.md"; done | tr -d '`' | sort -u |
+while read -r p; do
+  p=${p%/}; p=${p#./}
+  case "$p" in /*|*..*|"") continue ;; esac                 # inside the repo, nothing else
+  [ -e "$REPO_ROOT/$p" ] || continue                        # a route, an id, a command: not a path here
+  git -C "$REPO_ROOT" check-ignore -q "$p" || continue      # committed or untracked-but-not-ignored: not ours
+  if [ -d "$REPO_ROOT/$p" ]; then mkdir -p "$WORK/$p" && cp -a "$REPO_ROOT/$p/." "$WORK/$p/"
+  else mkdir -p "$WORK/$(dirname "$p")" && cp -a "$REPO_ROOT/$p" "$WORK/$p"; fi && echo "✓ seeded $p (cited by a goal)"
+done
+```
+
+Directories are copied whole and overwrite what is there — the main clone is the source of truth, as for every seed. A path the goal cites inside a larger ignored directory is copied alone, not its parent.
+
+---
+
+## Phase 4.7 — Run the workspace's setup command
+
+When the root spec declares `worktree_setup_command` and `--no-setup` was not given, run it **from the main clone**, once the tree is seeded, with `{worktree}` → `$WORK` and `{worktree_id}` → `$WT_ID` substituted (the same placeholders as `worktree_test_command`):
+
+```bash
+( cd "$REPO_ROOT" && {worktree_setup_command} ) 2>&1 | tail -n 40
+```
+
+This is where a project starts the tree's own stack — its containers on a free set of ports, a database seeded for the run, a note the session will read — whatever its typology needs; Kairos knows none of it. It may take minutes: run it with a generous timeout (10 minutes). It runs on every join too, so it must be idempotent, which is the project's to guarantee.
+
+**It fails → stop before the handoff**, print its output tail verbatim, and say the tree is created and a re-run joins it. Do not retry, do not work around it: a run started against a stack that did not come up spends its whole budget on red probes. `--no-setup` is for the operator who knows the stack is already up.
+
+Not declared → skip silently; nothing in Kairos requires it.
+
 ---
 
 ## Phase 4.5 — Arm the security boundary
@@ -318,6 +373,14 @@ Three properties of that snippet, each verified on 2026-08-30 rather than assume
 
 ## Phase 5 — Hand off
 
+**The launch line.** When the root spec declares `worktree_env_command`, run it once now from the main clone (same substitutions as Phase 4.7) and check that it prints something; the line you print evaluates it again inside the new terminal, so the session — and every agent and `measure.sh` it starts — inherits the tree's variables:
+
+```
+LAUNCH = cd {WORK} && eval "$({worktree_env_command})" && claude
+```
+
+Without it, `LAUNCH = cd {WORK} && claude`. A goal's `measure.sh` reads `MEASURE_BASE_URL` (and any other `MEASURE_*` it declares); exporting those is what makes one locked yardstick measure the tree's own stack instead of the main clone's.
+
 Print exactly this, and **stop**:
 
 ```
@@ -329,7 +392,7 @@ Print exactly this, and **stop**:
 
 Next, from a NEW Claude Code session inside the worktree:
 
-    cd {WORK} && claude
+    {LAUNCH}
 
 then, in that session:
 
@@ -342,6 +405,28 @@ When the run is finished and pushed, tear it down FROM THE MAIN CLONE:
 
 Print `{BARE}`, not `{WT_ID}`, on both lines: `/kairos:implement-epic` takes the slug **without** the prefix, and re-running this command on `{BARE}` re-derives the same tree. Adjust the middle line to the kind — `/kairos:implement-wave {BARE} STORY-… …` for a wave (and add `--wave` to the teardown line), and for `--raw` name no command at all: say "open it and work".
 
+**For `--goal`, print one line instead of two** — the command goes into `claude`'s first prompt, so the operator pastes a single line in a second terminal:
+
+```
+✓ Goal worktree ready — {WORK}
+  Branch:       {BRANCH}   (from {base})
+  Goals:        {GOALS}
+  Seeded:       {n} file(s)   ({the goal-cited paths, when any})
+  Setup:        ran | skipped (--no-setup) | not declared
+  Env:          {the variable names worktree_env_command exports} | not declared
+
+In a second terminal:
+
+    {LAUNCH} "/kairos:pursue-goal {g}"                     # one goal
+    {LAUNCH} "/kairos:pursue-goals {BARE} {GOALS}"         # several
+
+Teardown, from the main clone, after the push:
+
+    /kairos:worktree {BARE} --goal --teardown
+```
+
+When Phase 1(e) found a hard-coded `localhost:` port in a `measure.sh`, print under the launch line: `⚠ {g}/measure.sh names localhost:{port} outside a MEASURE_* default — it will measure the main clone's stack, not this tree's. Fix the goal on {default_branch} before the run if this tree serves its own.` Copy the launch line to the clipboard when a clipboard tool exists (`pbcopy`, `wl-copy`, `xclip -selection clipboard`) and say so; otherwise just print it.
+
 **Do not start the run.** The handoff is the deliverable.
 
 ---
@@ -351,16 +436,17 @@ Print `{BARE}`, not `{WT_ID}`, on both lines: `/kairos:implement-epic` takes the
 Runs **from the main clone**, after the branch has been pushed and the pull request opened. Cardinal rule 2 already refused to run inside a linked worktree, and that refusal is load-bearing here: `git worktree remove .` from inside the tree does not fail, it **deletes the directory the session is running in** and returns 0.
 
 1. **Confirm — this is the only safety net for unpushed work.** Show the path, the branch, `git -C "$WORK" status --porcelain`, and whether the branch is pushed (`git log --oneline {BRANCH} ^origin/{BRANCH}` — if it errors, the branch is not on the remote). **Uncommitted changes, or unpushed commits → stop and ask.** Git checks neither: it refuses a dirty tree but removes one holding unpushed commits without a word. The branch survives that, so the commits are recoverable — but the operator who did not know the tree was going away is not the one who should discover it.
-2. **Compose project.** Remove the containers and volumes this worktree's tests created:
+2. **The workspace's teardown command.** When the root spec declares `worktree_teardown_command`, run it from the main clone with the same substitutions as Phase 4.7 — this is what stops the stack `worktree_setup_command` started. It fails → print its output and continue: a stack left running is reported, not a reason to keep the tree.
+3. **Compose project.** Remove the containers and volumes this worktree's tests created:
    ```bash
    docker compose -p "{WT_ID}" down --volumes --remove-orphans 2>/dev/null || true
    ```
-3. **Images, prefixed only.** `run --rm` drops containers but leaves one built image per run. `down --rmi local` does **not** remove them (an `image:`-named image counts as "custom"), hence the explicit prefix match — and the match is anchored so an unprefixed prod image can never be caught by it:
+4. **Images, prefixed only.** `run --rm` drops containers but leaves one built image per run. `down --rmi local` does **not** remove them (an `image:`-named image counts as "custom"), hence the explicit prefix match — and the match is anchored so an unprefixed prod image can never be caught by it:
    ```bash
    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^{WT_ID}-" | xargs -r docker rmi
    ```
-4. **Worktree.** `git worktree remove "$WORK"`. If it refuses — it does so on modified or untracked files — print the refusal verbatim and stop. **Never** `--force`, never `rm -rf`: the refusal means there is work in there nobody has looked at.
-5. **Memory link.** Remove it **only if it is a symlink**:
+5. **Worktree.** `git worktree remove "$WORK"`. If it refuses — it does so on modified or untracked files — print the refusal verbatim and stop. **Never** `--force`, never `rm -rf`: the refusal means there is work in there nobody has looked at.
+6. **Memory link.** Remove it **only if it is a symlink**:
    ```bash
    CLAUDE_PROJECTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
    LINK="$CLAUDE_PROJECTS/$(printf '%s' "$WORK" | sed 's|[^A-Za-z0-9]|-|g')"   # same slug as Phase 3
@@ -370,7 +456,7 @@ Runs **from the main clone**, after the branch has been pushed and the pull requ
    fi
    ```
    A real directory there means a session's own history lives in it: leave it and say so.
-6. **Branch.** Leave it. Deleting a merged branch is the host's policy (GitHub/GitLab do it on merge), and deleting an unmerged one loses work. Print `git branch -d {BRANCH}` as a suggestion; do not run it.
+7. **Branch.** Leave it. Deleting a merged branch is the host's policy (GitHub/GitLab do it on merge), and deleting an unmerged one loses work. Print `git branch -d {BRANCH}` as a suggestion; do not run it.
 
 ---
 
@@ -385,6 +471,9 @@ Runs **from the main clone**, after the branch has been pushed and the pull requ
 | Memory slug is a real directory | Warn, skip the link, say memory will not follow. Never link into it. |
 | `git worktree remove` refuses | Print the refusal. Do not `--force`, do not `rm -rf`. |
 | Branch exists, worktree does not | Re-attach to the branch. Never re-create from the base — that would orphan the epic's commits. |
+| `--goal`: a goal not committed on the base | Stop. List the missing files and the commit to make, then re-run. |
+| `worktree_setup_command` fails | Stop before the handoff, print its output tail. The tree exists; a re-run joins it. |
+| A goal's `measure.sh` hard-codes a `localhost:` port | Warn next to the launch line. Never rewrite the goal — it is locked. |
 | An impacted service's Compose is unprefixed | Warn here; the hard gate stays in `implement-epic` / `implement-story`, where the impacted set is known. |
 
 ## QA self-check (before declaring success)
@@ -396,5 +485,7 @@ Runs **from the main clone**, after the branch has been pushed and the pull requ
 - [ ] The memory link was reported as it happened: linked, or not linked **with the reason**. No `✓` was printed for a link that was not made.
 - [ ] The kind prefix was **derived**, once: `{WT_ID}` carries exactly one `epic-` / `wave-` (or none, under `--raw`), and `{BARE}` is what the handoff printed.
 - [ ] A second run on the same slug **joined**: no branch reset, no lost work — including when the two runs spelled the slug differently (`x` then `epic-x`).
-- [ ] The handoff was printed and the run **stopped there** — no epic, wave, or story was started.
+- [ ] The handoff was printed and the run **stopped there** — no epic, wave, story or goal was started.
+- [ ] For `--goal`: every goal was found committed before the tree was created; only ignored paths the goals cite were copied; no `GOAL.md` or `measure.sh` was modified; the launch line names `pursue-goal` for one goal, `pursue-goals {BARE} …` for several.
+- [ ] `worktree_setup_command`, when declared, ran after seeding and its failure stopped the handoff; `worktree_env_command`, when declared, is inside the printed launch line.
 - [ ] For `--teardown`: uncommitted or unpushed work stopped it; only `{WT_ID}-`-prefixed images were removed; no `--force`, no `rm -rf`; the branch was left alone.
