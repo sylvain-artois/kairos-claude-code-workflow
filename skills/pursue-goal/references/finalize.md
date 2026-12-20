@@ -87,5 +87,5 @@ A commit landing between the mint and the receipt makes the token stale: mint ag
   ```
   Goal published. To reclaim the worktree, from the MAIN CLONE:
       cd {main clone path} && claude
-      /kairos:worktree {slug} --raw --teardown
+      /kairos:worktree {slug} --goal --teardown
   ```

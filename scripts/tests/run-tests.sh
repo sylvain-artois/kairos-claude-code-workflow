@@ -791,6 +791,33 @@ chk "an unresolved placeholder  → RUN" "$(sh "$VD" check "$VW" '{STORY}' tests
 r=$(sh "$VD" check "$BASE/not-a-tree" STORY-001 tests svc-a "$DA" >/dev/null 2>&1; printf '%s' $?)
 chk "it always exits 0          " "$r" "0"
 
+# ================================================================ 14. goal-cited seeds
+printf '\n\033[1m14. /kairos:worktree --goal seeds only the ignored paths a goal cites\033[0m\n'
+
+# The block is read out of the skill, not copied here: the test checks what ships.
+WT_SK="$ROOT/skills/worktree/SKILL.md"
+awk '/^```bash$/{inb=1; buf=""; next}
+     inb && /^```$/{inb=0; if (buf ~ /cited by a goal/) printf "%s", buf; next}
+     inb {buf = buf $0 "\n"}' "$WT_SK" | sed 's|{pm}|pm|g' > "$BASE/goal-seed.sh"
+[ -s "$BASE/goal-seed.sh" ] && ok "the seed block is found in the skill" || no "the seed block is found in the skill" "no bash block mentions 'cited by a goal'"
+
+GS="$BASE/gs"; mkdir -p "$GS/main"
+( cd "$GS/main" && git init -q && printf 'design/\n*.dump\n' > .gitignore \
+  && mkdir -p pm/goals/g1 design/export-a/img design/other src \
+  && echo x > design/export-a/img/a.png && echo o > design/other/o && echo d > ref.dump && echo s > src/app.js \
+  && printf 'Terrain: `design/export-a/`, `./ref.dump`, `src/app.js`, `/login`, `../x`, `/etc/hosts`, `design/missing/`\n' > pm/goals/g1/GOAL.md \
+  && git add -A && git -c user.email=t@t -c user.name=t commit -qm i && git worktree add -q ../wt -b feature/g1 ) >/dev/null 2>&1
+run_seed() { ( REPO_ROOT="$GS/main" WORK="$GS/wt" GOALS=g1; export REPO_ROOT WORK GOALS; sh "$BASE/goal-seed.sh" ) 2>&1; }
+out=$(run_seed)
+chk "a cited ignored directory is copied whole" "$(cat "$GS/wt/design/export-a/img/a.png" 2>/dev/null)" "x"
+chk "a cited ignored file is copied (./ stripped)" "$(cat "$GS/wt/ref.dump" 2>/dev/null)" "d"
+chk "an ignored path nobody cites stays behind" "$([ -e "$GS/wt/design/other" ] && echo copied || echo absent)" "absent"
+chk "a committed path is not reported as seeded" "$(printf '%s\n' "$out" | grep -c 'src/app.js')" "0"
+chk "absolute and parent paths are refused" "$(printf '%s\n' "$out" | grep -cE 'etc/hosts|\.\./x')" "0"
+chk "the tree stays clean (seeds are ignored)" "$(git -C "$GS/wt" status --porcelain | wc -l | tr -d ' ')" "0"
+chk "a second run seeds the same set" "$(run_seed | grep -c seeded)" "$(printf '%s\n' "$out" | grep -c seeded)"
+bash -n "$BASE/goal-seed.sh" 2>/dev/null && ok "the block parses under bash" || no "the block parses under bash" "bash -n failed"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

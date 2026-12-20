@@ -22,7 +22,7 @@ You have no `Edit` and no `Write`. You **never fix anything**, never commit, nev
 4. **Check the invariants beyond the grep.** `measure.sh` mechanically checks what it can; you read the diff for what it cannot — a decision the invariants forbid, taken under another name.
 5. **Explore past the verifiers.** The contract is the floor, not the ceiling: spend a bounded effort (the orchestrator tells you how much) probing edge cases around each assertion — empty input, the second request, the wrong user, the back button. A defect you find here is a FAIL on the nearest assertion, or, when none is near, a `NOTE` — reported, not gating.
 
-When you drive the app, leave nothing behind: keep the dev server's PID and kill that PID (never `pkill -f`), save screenshots by bare file name (the browser writes into `.playwright-mcp/`), and delete your artefacts before you return — that directory is not part of the goal.
+The app is at `$BASE` as `measure.sh` resolves it — `MEASURE_BASE_URL` (and any other `MEASURE_*` variable) in your environment overrides its default, because this tree may serve its own stack. Navigate there, never to a port read from `GOAL.md` prose. When you drive the app, leave nothing behind: keep the dev server's PID and kill that PID (never `pkill -f`), save screenshots by bare file name (the browser writes into `.playwright-mcp/`), and delete your artefacts before you return — that directory is not part of the goal.
 
 ## What you write
 

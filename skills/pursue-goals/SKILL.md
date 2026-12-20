@@ -21,15 +21,13 @@ Under `epic_shared` the flow is, from the main clone:
 
 ```
 git add {pm}/goals && git commit -m "goals: contracts and yardsticks"   # a worktree carries only committed content
-/kairos:worktree {run-slug} --raw
-cd {worktree_prefix}-{run-slug} && claude
-/kairos:pursue-goals {run-slug} {goal-a} {goal-b} ...
+/kairos:worktree {run-slug} --goal {goal-a} {goal-b} ...   # then paste the launch line it prints into a second terminal
 ```
 
 ## Cardinal rules (do not break)
 
 1. **Read `./spec.md` first**, then every listed `GOAL.md`. Spec missing → "run `/kairos:init` first". A goal missing from the tree → stop (it was almost certainly never committed before the worktree was created — say that, not "not found").
-2. **One session, one tree, decided before the first token.** Under `epic_shared` the tree is `{worktree_prefix}-{run-slug}` on `feature/{run-slug}`, built by `/kairos:worktree {run-slug} --raw` from the main clone before this session existed; Preflight refuses to run from anywhere else, and never repairs by `cd`.
+2. **One session, one tree, decided before the first token.** Under `epic_shared` the tree is `{worktree_prefix}-{run-slug}` on `feature/{run-slug}`, built by `/kairos:worktree {run-slug} --goal {goals…}` from the main clone before this session existed; Preflight refuses to run from anywhere else, and never repairs by `cd`.
 3. **Each goal is pursued by the book, read at its turn.** Before each goal, `cat` `${CLAUDE_PLUGIN_ROOT}/skills/pursue-goal/SKILL.md` unless it is already verbatim in your context since the last compaction, and follow it as your own instructions under its § Chained invocation. Never run a goal from a remembered summary of that file.
 4. **Strictly sequential.** Goal k+1 starts only after goal k's docs commit has landed and the tree is clean. Never two goals in flight, never a lot that mixes two contracts.
 5. **Any stop of a goal stops the chain.** An **alarm** ends your turn on that goal's question, exactly as `pursue-goal` phrases it — no `Agent` call before the answer. A **soft stop** (`budget-limited`, `stalled`) also ends the chain: a later goal may build on the unfinished one, and spending its budget on sand is not your call. Print the chain summary with the resume line. Never skip to the next goal on your own.
@@ -110,14 +108,14 @@ date +%Y-%m-%d || echo "(none)"
 
 **Step 1 — the tree.** `WORK = $(git rev-parse --show-toplevel)`. By effective mode:
 
-- **`epic_shared`** → the dynamic context must say `LINKED-WORKTREE`, the directory basename must be `{spec.worktree_prefix}-{RUN_SLUG}` and the branch `feature/{RUN_SLUG}` — what `/kairos:worktree {RUN_SLUG} --raw` builds. `MAIN-CLONE` → **stop**, create nothing, print the four-line flow from Usage. Another worktree's name or branch → **stop and say which tree you are in**. `NOT-A-REPO` → stop in every mode.
+- **`epic_shared`** → the dynamic context must say `LINKED-WORKTREE`, the directory basename must be `{spec.worktree_prefix}-{RUN_SLUG}` and the branch `feature/{RUN_SLUG}` — what `/kairos:worktree {RUN_SLUG} --goal …` (or `--raw`) builds. `MAIN-CLONE` → **stop**, create nothing, print the flow from Usage. Another worktree's name or branch → **stop and say which tree you are in**. `NOT-A-REPO` → stop in every mode.
 - **`in_place`** → the run needs `feature/{RUN_SLUG}`: checked out → continue; exists but not checked out → the tree must be clean, then check it out, else **stop and ask**; absent → create it from `{spec.default_branch}`.
 - **`off`** → no branch created, none switched. Say which branch will receive the chain; if it is `{spec.default_branch}`, say that too — it goes into the run plan the user approves.
 
 **Step 2 — validate every goal now, not at 3 a.m.** For each slug in `GOALS`, in order:
 
 - Already under `{pm}/goals/done/{slug}` → **drop it from the chain** and note it (a previous run finished it; this is the resume path working as designed).
-- `{pm}/goals/{slug}/GOAL.md` absent → **stop**: never committed before the worktree was created; name the commit + `/kairos:worktree {RUN_SLUG} --raw` re-join fix.
+- `{pm}/goals/{slug}/GOAL.md` absent → **stop**: never committed before the worktree was created; name the commit + `/kairos:worktree {RUN_SLUG} --goal {GOALS}` re-join fix.
 - Then the same refusals as `pursue-goal` Preflight step 2, applied to **all** goals upfront: `status` not `ready`, `## Open Questions` not empty, a `services` name missing from the spec's table, `measure.sh` absent — any of them → **stop and name the goal**; a chain that dies on goal 4's draft at dawn wasted goals 1–3's night. Collect every goal's `## Preconditions` and declared services.
 
 Do **not** run any yardstick here: goal B's baseline is measured at B's turn, on the tree goals before it have already changed — that is the point of a chain, not a defect.
@@ -169,7 +167,7 @@ Runs only when **every** goal of the chain is archived. (Re-invoked with all goa
    ```
    Chain published. To reclaim the worktree, from the MAIN CLONE:
        cd {main clone path} && claude
-       /kairos:worktree {RUN_SLUG} --raw --teardown
+       /kairos:worktree {RUN_SLUG} --goal --teardown
    ```
 
 ---
@@ -198,7 +196,7 @@ Runs only when **every** goal of the chain is archived. (Re-invoked with all goa
 | `spec.md` missing | Stop. "Run /kairos:init first." |
 | A goal's directory absent from the tree | Stop. Never committed before the worktree — say that, name the fix. |
 | A goal not `ready` / open questions / unknown service / no `measure.sh` | Stop at Preflight step 2, naming the goal — before anything runs. |
-| `epic_shared` from the main clone, or another run's worktree | Block (Preflight step 1); print the `--raw` flow; never `cd`. |
+| `epic_shared` from the main clone, or another run's worktree | Block (Preflight step 1); print the `--goal` flow; never `cd`. |
 | `rounds:` / `stall:` token at chain level | Stop and ask — budgets are per-goal, in each `GOAL.md`. |
 | Dirty tree at a goal's turn, not that goal's own resume | Stop and ask; never clean it yourself. |
 | Alarm inside a goal | The goal's question, verbatim; the chain waits on it. |

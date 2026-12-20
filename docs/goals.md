@@ -90,10 +90,10 @@ Under `worktree_mode: epic_shared`, commit all the goal directories first, then 
 
 ```
 git add project-management/goals && git commit -m "goals: contracts and yardsticks"
-/kairos:worktree {run-slug} --raw
-cd {worktree_prefix}-{run-slug} && claude
-/kairos:pursue-goals {run-slug} {goal-a} {goal-b} ...
+/kairos:worktree {run-slug} --goal {goal-a} {goal-b} ...
 ```
+
+It prints the line that starts `/kairos:pursue-goals {run-slug} {goal-a} {goal-b} …` inside the tree; paste it into a second terminal.
 
 ## 4. Where it runs
 
@@ -101,10 +101,12 @@ Same topology rules as an epic ([concepts.md §3](concepts.md)). Under `worktree
 
 ```
 git add project-management/goals/{slug} && git commit -m "goal({slug}): contract and yardstick"
-/kairos:worktree {slug} --raw
-cd {worktree_prefix}-{slug} && claude
-/kairos:pursue-goal {slug}
+/kairos:worktree {slug} --goal
 ```
+
+`--goal` builds the tree `/kairos:pursue-goal` expects (the same one `--raw` builds), refuses a goal that is not committed yet, copies in the gitignored paths the goal cites (a design export, a fixture dump), runs the workspace's `worktree_setup_command` if it declares one, and prints a single line — `cd {tree} && claude "/kairos:pursue-goal {slug}"` — to paste into a second terminal.
+
+**A tree with its own stack.** If your project can serve one stack per worktree (Compose project per tree, ports shifted by a slot), declare it in the root spec — `worktree_setup_command` starts it, `worktree_env_command` prints its `export MEASURE_BASE_URL=…` lines, `worktree_teardown_command` stops it ([spec-format.md §3.5](spec-format.md)). The launch line evaluates the env command, so the session and its yardstick reach the tree's stack. This only works if `measure.sh` names every endpoint through a `MEASURE_*` variable; `/kairos:create-goal` writes it that way.
 
 Under `in_place` or `off`, run `/kairos:pursue-goal {slug}` where you are. A `test` row whose service declares a fixed-container `test_command` and no `worktree_test_command` cannot be measured from a worktree; `create-goal` says so before you save.
 
