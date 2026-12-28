@@ -78,7 +78,7 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
    git -C {WORK} mv {pm}/goals/{slug} {pm}/goals/done/{slug}
    ```
    `measure.sh` stays runnable from the archive (it `cd`s to the repository root). From here on the run files live under `{pm}/goals/done/{slug}/`; the summary names that path.
-4. `pm_derive_command`, when the spec declares one: run it from `{WORK}` now, so whatever it regenerates lands in the same commit as the archival — the [same rule `close-story` follows](../../../docs/reference/spec.md).
+4. `pm_derive_command`, when the spec declares one: run it from `{WORK}` now, so whatever it regenerates lands in the same commit as the archival. Under effective `epic_shared`, `worktree_pm_derive_command` replaces it when set, with `{worktree}` → `{WORK}` and `{worktree_id}` → the tree's directory name without `{worktree_prefix}-` (in a chain, the run slug and not the goal's). **Those two and nothing else** are substituted: no value read from a goal reaches the command line. Non-zero exit → alarm, no docs commit. A refused permission is not a broken command: say so and name the missing `allow` rule. Then `git -C {WORK} status -s`: a file outside `{pm}` that the command is not known to own → name it and ask ([guide](../../../docs/how-to/keep-a-roadmap.md)).
 5. The docs commit:
    ```bash
    git -C {WORK} add -- {every impacted service spec.md} {every DOCS-DIR that changed} {pm}/goals {derived paths} && git -C {WORK} commit -m "docs({slug}): update service documentation, close and archive goal"

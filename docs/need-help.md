@@ -29,8 +29,6 @@ When a skill describes a command instead of giving it, the agent writes its own,
 
 - The closer sometimes archives a story under `stories/done/` instead of `done/`, because the skill names a spec key that does not exist. Measured on 2 archivals out of 6, then 1 out of 5. The end-of-epic pull request then loses those stories' `Closes #N`.
 - The count of an epic's open stories uses an unanchored pattern and also counts stories from an epic whose name starts with the same slug. The end of the epic (push, PR) can then trigger too early, or never.
-- The search for other open stories of a PRD looks for `Source PRD:` at the start of a line, while stories write `- **Source PRD**:`. Followed to the letter, it finds none, and the PRD is archived with its first story.
-- `ROADMAP.md` has an *In Progress* section that no command fills.
 - Recording a skipped security gate at the end of an epic has no command line. One orchestrator had to read the script's source to find it.
 
 ### Long runs cost more than they should
@@ -65,7 +63,6 @@ The [goal flow](reference/goals.md) is the default way to work with Kairos, and 
 - **The evaluator is not calibrated.** No few-shot examples yet, taken from reviewed `EVAL-*.md` files. Out of the box, a model is a lenient judge.
 - **The parallel readers are not measured.** Evaluator, review and security now read the tree at the same time. It should save a second evaluation; whether it does, and what it costs when the evaluator fails anyway, is unknown.
 - **Nobody has shown that a higher `security_level` finds more.** It needs a fixture with planted defects, one per family, and a run at each level.
-- **`worktree_pm_derive_command` is ignored by goals.** The goal flow runs `pm_derive_command` in every mode, so a derive command that starts a container under a fixed name collides with the live one.
 - **No comparison with Claude Code's native `/goal`.** Same `GOAL.md`, native loop against Kairos, in tokens per contract row: not done.
 
 ## 2. Where you can help

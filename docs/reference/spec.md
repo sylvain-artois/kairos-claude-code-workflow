@@ -40,7 +40,7 @@ Plain Markdown, one field per line:
 |---|---|---|
 | `project_management_dir` | `project-management` | Holds `goals/`, `prds/`, `stories/`, `done/` and `ROADMAP.md`. The names inside are fixed |
 | `pm_derive_command` | none | Regenerates what your project computes from goals and stories. Runs after each archive, inside the same commit. A failure stops the run. [Guide](../how-to/keep-a-roadmap.md) |
-| `worktree_pm_derive_command` | `pm_derive_command` | Replaces it in the story flow under `epic_shared`. Accepts `{worktree}` and `{worktree_id}`. The goal flow always runs `pm_derive_command` |
+| `worktree_pm_derive_command` | `pm_derive_command` | Replaces it under `epic_shared`. Accepts `{worktree}` and `{worktree_id}` |
 
 ### How a run ends, and what it may decide
 

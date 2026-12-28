@@ -281,22 +281,17 @@ Path: `{spec.project_management_dir}/ROADMAP.md`.
    | Story | Title | Size | Priority | Source PRD |
    |-------|-------|------|----------|------------|
 
-   ## In Progress
-
-   | Story | Title | Size | Priority | Source PRD |
-   |-------|-------|------|----------|------------|
-
    ## Done
 
-   | Story | Title | Size | Priority | Source PRD |
-   |-------|-------|------|----------|------------|
+   | Story | Title | Size | Closed |
+   |-------|-------|------|--------|
    ```
 
 2. **Append one row per new story** under the **"To Prioritize"** section:
 
    `| STORY-{NNN} | {Title} | {Size} | {Priority} | {relative path to PRD} |`
 
-   Do not touch other sections (`In Progress`, `Done`) — those are maintained by `/kairos:implement-story` and `/kairos:close-story`.
+   Do not touch any other section: `/kairos:close-story` moves the row to `Done`. A roadmap has no "in progress" list, because the story file's `Status` says it.
 
 ### Phase 4.5 — Mirror the stories as GitHub issues (only if `issue_tracker == github`)
 

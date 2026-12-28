@@ -55,6 +55,11 @@ where **Changed** says otherwise.
 
 ### Fixed
 
+- **A PRD could be archived with its first story.** The search for its other open stories did not
+  match the format stories are written in, so it never found any.
+- **The goal flow ignored `worktree_pm_derive_command`** and ran `pm_derive_command` in worktrees too.
+- **`ROADMAP.md` no longer gets an *In Progress* section**, which no command ever filled. An
+  existing one is left alone.
 - **Files with accented names were half invisible to the gates.** git quotes such paths, so an
   untracked `été.py` was missing from the diff a review reads, and changing its content did not
   move the digest a receipt is tied to.

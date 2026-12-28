@@ -80,7 +80,7 @@ test -f ./spec.md && echo "spec.md found" || echo "MISSING: run /kairos:init fir
 
 ### worktree_mode / default_branch / worktree_prefix / push_mode / autonomy / git_host / PM dir / derive command (from spec)
 ```!
-for k in worktree_mode default_branch worktree_prefix push_mode autonomy git_host project_management_dir pm_derive_command; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
+for k in worktree_mode default_branch worktree_prefix push_mode autonomy git_host project_management_dir pm_derive_command worktree_pm_derive_command; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
 ```
 > `worktree_mode` unset defaults to `off`; `push_mode` unset defaults to `manual`; `autonomy` unset defaults to `supervised`. Spec values — a `worktree_mode:` / `push_mode:` / `autonomy:` token in the arguments wins, for this run only.
 

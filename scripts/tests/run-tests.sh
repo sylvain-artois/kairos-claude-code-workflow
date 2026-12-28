@@ -1125,6 +1125,27 @@ chk "a pm dir outside the repo keeps the diff" "$(printf '%s\n' "$FULL" | grep -
 chk "an accented untracked file is in the diff" "$(printf '%s\n' "$FULL" | grep -c '^+un$')" "1"
 chk "code still moves the scoped digest " "$([ "$(sdig)" != "$S0" ] && echo moved)" "moved"
 
+# ================================================================ 20. PRD archival
+printf '\n\033[1m20. A PRD stays while one of its stories is open\033[0m\n'
+
+# The command is taken from the skill itself, so the test fails if the two drift apart.
+PA="$BASE/prdarch"; mkdir -p "$PA/pm/stories"
+prdq() {   # <prd slug> → how many open stories the skill's own command finds
+  awk '/# open stories of one PRD/{on=1} on&&/```/{exit} on' "$ROOT/skills/close-story/references/archival.md" \
+    | sed "s|{WORK}|$PA|g; s|{pm}|pm|g; s|{prd-slug}|$1|g" > "$PA/q.sh"
+  sh "$PA/q.sh" | wc -l | tr -d ' '
+}
+pstory() { printf '# %s\n\n## Meta\n- **Status**: %s\n- **Source PRD**: %s\n\nStatus: backlog in prose\n' "$1" "$2" "$3" > "$PA/pm/stories/$1.md"; }
+pstory STORY-001 backlog     pm/prds/billing.md
+pstory STORY-002 in_progress pm/prds/billing.md
+pstory STORY-003 backlog     pm/prds/usage-billing.md
+printf 'Status: backlog\nSource PRD: billing.md\n' > "$PA/pm/stories/STORY-004.md"
+chk "open stories of the PRD are found      " "$(prdq billing)" "3"
+chk "…not those of a PRD whose name ends alike" "$(prdq usage-billing)" "1"
+chk "a PRD nobody names is free to go       " "$(prdq other)" "0"
+rm -f "$PA/pm/stories/"*.md
+chk "an empty stories directory is no story " "$(prdq billing)" "0"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }
