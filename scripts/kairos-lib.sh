@@ -42,7 +42,7 @@ _is_kairos_tree() {
   grep -q '^- \*\*project_name\*\*:' "$1/spec.md" 2>/dev/null
 }
 
-# A scalar field of the root spec, or empty. The format is fixed by docs/spec-format.md:
+# A scalar field of the root spec, or empty. The format is fixed by docs/reference/spec.md:
 #   - **project_management_dir**: project-management
 # Only the first match counts — a spec that declares a field twice has a bigger problem
 # than which one we read.

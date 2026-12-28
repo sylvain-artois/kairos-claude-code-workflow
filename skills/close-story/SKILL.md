@@ -80,7 +80,7 @@ Note from each impacted `{path}/spec.md`: `test_command`, `worktree_test_command
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh" {WORK} {service.path}
 ```
 
-Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-contract.md): `{service.review_command}` unset **or** still the `<TODO…>` placeholder → `/kairos:review {service.path} --from {WORK} --story STORY-{NNN}`; `skip` → opt-out; a slash command or script path → those modes.
+Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/reference/review-contract.md): `{service.review_command}` unset **or** still the `<TODO…>` placeholder → `/kairos:review {service.path} --from {WORK} --story STORY-{NNN}`; `skip` → opt-out; a slash command or script path → those modes.
 > A story path under no impacted `{path}` (`{pm}/` aside) → **one** `/kairos:review .` pass, token from `kairos-diff.sh {WORK}` — never two pathspecs ([why](references/gates-detail.md)).
 > **`--from {WORK}` is not optional** ([why](references/gates-detail.md)).
 > **Budget per service: one review, then one `--recheck` at most.** Only Critical/High may be fixed here. Still Critical/High after the recheck → **stop and ask**; no third pass. **Medium/Low go in the summary, never fixed here** ([why](references/gates-detail.md)).
@@ -90,7 +90,7 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 
 **(e) Leave a receipt.** (a)–(c) green **and confirmed** for **every** service → `review` receipt, `--mechanism kairos-agent`, with (c)'s `SCOPE-TOKEN`. All services on `review_command: skip` → `--skipped "<reason>"`, no token. Commands: [`references/security-gate.md`](references/security-gate.md).
 
-> **Never work around a refused receipt.** `--write` refuses a `passed` receipt with no token, `enforce` denies the commit — else a gate that ran and one that never ran leave the same artefact ([why](../../docs/review-contract.md)). Re-run the gate, or record `--skipped`/`--override`. Script missing → `gate receipts: unavailable`, continue.
+> **Never work around a refused receipt.** `--write` refuses a `passed` receipt with no token, `enforce` denies the commit — else a gate that ran and one that never ran leave the same artefact ([why](../../docs/reference/review-contract.md)). Re-run the gate, or record `--skipped`/`--override`. Script missing → `gate receipts: unavailable`, continue.
 
 **All gates green for all services → proceed to Phase 2.5.**
 
@@ -115,7 +115,7 @@ Spawned as a dedicated agent (Phase 2 rule). **From `elevated`, `/kairos:gate-se
 - **Any High (or Critical) → stop and ask.** Do NOT commit; story stays `in_progress`.
 - **Medium / Low only → list them and prompt** before continuing. Subagent: `hardened` + Medium → `BLOCKED`.  · **Clean → continue.**
 - **`SCOPE-ERROR`, skill unavailable, or no token → the gate did not run.** Interactive → **stop and ask**. Non-interactive (subagent of an epic/wave run) → return `BLOCKED: security gate could not run — {reason}` **without committing**.
-- **Never substitute your own pass for the skill** — a false green, and futile: no token, no receipt ([review contract §7](../../docs/review-contract.md)).
+- **Never substitute your own pass for the skill** — a false green, and futile: no token, no receipt ([contract](../../docs/reference/review-contract.md)).
 
 Clear and store-confirmed, or medium/low acknowledged → receipt: `--mechanism kairos-agent --scope-token {from the report}`.
 

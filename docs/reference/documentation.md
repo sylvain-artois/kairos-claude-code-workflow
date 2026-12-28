@@ -1,25 +1,10 @@
-# Service documentation
+# Documentation
 
-Every goal and every story changes what a service does. Something has to write that down, or the next agent works from a stale picture. This page says where it goes, in what form, and how to replace all of it with your own tool.
+> How a service's documentation is updated after each delivery: fields, format, and what a replacement must do. To set it up, see [Document your services](../how-to/document-your-services.md).
 
-## The short version
+`spec.md` holds configuration and an index. The documentation itself is in pages, one per domain of the service. After each source commit, the flow runs the service's `docs_command` and puts the result in the documentation commit.
 
-`spec.md` holds **configuration and an index**. The documentation lives in **pages**, one per domain of the service:
-
-```markdown
-- **docs_dir**: api/docs/reference
-
-## Documentation
-
-- [Crawl](docs/reference/crawl.md): read outcomes, robots rules, queues, retry policy
-- [Billing](docs/reference/billing.md): plans, invoices, webhooks
-```
-
-After each source commit, the flow runs the service's `docs_command` and puts the result in the documentation commit.
-
-**Why not in `spec.md` itself?** It used to be, and still works that way for a spec without an index. Each delivery added a few kilobytes, nothing took any away, and on a real project one service's spec passed 600 KB. Agents then searched the file instead of reading it, every parallel branch conflicted on it, and compacting it meant rewriting all of it at once.
-
-## The fields
+## Fields
 
 All in the service's `spec.md`, all optional.
 
@@ -39,7 +24,7 @@ All in the service's `spec.md`, all optional.
 | anything else | a shell command: a script, a generator, a `claude -p …` |
 | `skip` | nothing. The project documents itself another way |
 
-## The default format
+## Page format
 
 Plain Markdown, **reference** pages in the sense of [Diátaxis](https://diataxis.fr): they describe what is, and neither teach nor argue. Any site generator reads them (MkDocs, Docusaurus, Starlight), and so does a browser on your git host.
 
@@ -48,9 +33,9 @@ Plain Markdown, **reference** pages in the sense of [Diátaxis](https://diataxis
 - What a machine-readable source already says (OpenAPI, a schema, `.env.example`) is linked, not copied.
 - Tutorials, how-to guides and explanations are yours to write. They cannot be derived from a diff.
 
-The index follows the link-list form of [llms.txt](https://llmstxt.org): a link, a colon, what the page answers.
+See an [example page](../examples/docs-page-example.md). The index follows the link-list form of [llms.txt](https://llmstxt.org): a link, a colon, what the page answers.
 
-## Replacing it
+## Replacing the default
 
 A replacement gets the same information and has the same duties as the default. A slash command receives the same arguments:
 
@@ -83,13 +68,3 @@ Its duties:
 The gate reads `docs_dir` from the last commit, so changing it takes effect one commit later.
 
 Under the armed commit gate (`enforce`), the documentation commit is exempt only when it holds Markdown under `docs_dir`, `spec.md` files and project management. A generator that writes JSON or HTML there needs an `--override` for that commit ([gate-receipts.md](gate-receipts.md)).
-
-## Moving an existing spec to pages
-
-```
-/kairos:spec {service} split
-```
-
-It moves the text first, **word for word**, and a script proves that every line of the old spec still exists. Only then does it offer to tidy pages, one at a time. Nothing converts a spec behind your back: until you run it, the older behavior continues.
-
-Run it on the default branch while no run is in progress. An open branch that still edits the old sections would conflict with the move.

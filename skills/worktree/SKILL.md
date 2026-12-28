@@ -165,7 +165,7 @@ Any `MISSING` → **stop**, list them, and print the fix: `git add {pm}/goals/{g
 
 Also warn — never block — when a goal's `measure.sh` names a `localhost:` port outside a `${…:-…}` default: `grep -nE 'localhost:[0-9]+' … | grep -v ':-'`. Such a goal measures the main clone's stack from any tree; Phase 5 says so next to the launch line.
 
-**(d) Service specs that outgrew their budget — offer compaction, block nothing.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([service-docs.md](../../docs/service-docs.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
+**(d) Service specs that outgrew their budget — offer compaction, block nothing.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([documentation reference](../../docs/reference/documentation.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
 
 **Under `epic_shared`, this is the only place in the workflow that mentions it.** Here and nowhere else, for three reasons, the first decisive:
 
@@ -253,7 +253,7 @@ fi
 
 Every service, not only the ones some future story will touch — this command does not know the story list, seeding is an idempotent copy of files the repo already ignores, and the superset removes the "the one service I forgot" failure. Re-running overwrites with the main checkout's current version, which is the intended behaviour: the main checkout is the source of truth for runtime files.
 
-**Always, whatever the specs declare: `.claude/settings.local.json`.** It is gitignored and per machine (`docs/permissions.md`), so the worktree does not get it — and it is usually where the operator's allow-list lives. Without it, the session opened in the worktree, and every subagent it spawns, stops on permission prompts the main clone answered long ago: an unattended epic run blocks on the first one.
+**Always, whatever the specs declare: `.claude/settings.local.json`.** It is gitignored and per machine (`docs/reference/permissions.md`), so the worktree does not get it — and it is usually where the operator's allow-list lives. Without it, the session opened in the worktree, and every subagent it spawns, stops on permission prompts the main clone answered long ago: an unattended epic run blocks on the first one.
 
 ```bash
 if [ -f "$REPO_ROOT/.claude/settings.local.json" ]; then
@@ -331,7 +331,7 @@ HOOKD="$GITDIR/kairos-hooks"; mkdir -p "$HOOKD"
 
 {
   echo '#!/bin/sh'
-  echo '# Installed by /kairos:worktree. Stage 2 of the security gate — see docs/gate-receipts.md.'
+  echo '# Installed by /kairos:worktree. Stage 2 of the security gate — see docs/reference/gate-receipts.md.'
   # Chain first, and never replace: a project that already had hooks keeps them. The
   # previous hook reads the ref list on stdin; ours does not, so this order is safe.
   [ -n "$PREV" ] && printf '[ -x "%s/pre-push" ] && "%s/pre-push" "$@"\n' "$PREV" "$PREV"

@@ -12,7 +12,7 @@
 # a question a shell can settle, so that the model's word is not the only evidence.
 #
 # Exit 0, except: check and lost exit 1 when they found something, and any action exits 64
-# on a usage error. Contract and fields: docs/service-docs.md.
+# on a usage error. Contract and fields: docs/reference/documentation.md.
 
 set -u
 

@@ -4,7 +4,7 @@ description: Maintain a service's reference documentation — split an inline sp
 allowed-tools: Bash
 ---
 
-You maintain the **reference documentation** of one service: the index in `{service}/spec.md` and the pages it points to ([service-docs.md](../../docs/service-docs.md)). The delivery flows keep it current after each commit. This command does the three things they cannot:
+You maintain the **reference documentation** of one service: the index in `{service}/spec.md` and the pages it points to ([documentation reference](../../docs/reference/documentation.md)). The delivery flows keep it current after each commit. This command does the three things they cannot:
 
 - **Split** — the documentation still lives inside `spec.md`. You move it into pages, without losing a line, and leave an index.
 - **Backfill** — the service has real behavior nobody wrote down. You read its **code** and write the pages.
@@ -74,7 +74,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" audit . {path}
 **Move first, tidy later.** A split that rewrites as it goes cannot be checked. This one can.
 
 1. **Clean start.** `{path}/spec.md` must be committed and unmodified, else stop. Warn if other worktrees are open (`git worktree list`): a branch that still edits the old sections will conflict. Hold the output of `git rev-parse HEAD` as `{REF}`.
-2. **What stays in `spec.md`**: the header, every configuration block (`- **field**: value`), the services table, and sections about how to work on the service rather than what it does (tests, worktree notes). Everything under [spec-format.md §4.2](../../docs/spec-format.md) moves. A section that is neither → ask.
+2. **What stays in `spec.md`**: the header, every configuration block (`- **field**: value`), the services table, and sections about how to work on the service rather than what it does (tests, worktree notes). Everything under [inline sections](../../docs/reference/spec.md#inline-sections) moves. A section that is neither → ask.
 3. **Propose the pages.** Read the headings and a sample of each section — for a large file, by slices, never all at once — and list the domains: one line per page, with what goes in and an estimated size. **Wait for the user's agreement**: they know the domains, and names are costly to change later.
 4. **Move, section by section, verbatim.** Copy each line into its page with a script (`sed -n 'a,bp'`, `awk`), not by retyping it. Repeat table headers where a table is divided. A line that concerns two domains goes to one, with a link from the other. After each source section, run the check below.
 5. **Write the index** under `## Documentation`, and remove the moved sections and the `**Last updated**` line from `spec.md`.
@@ -89,7 +89,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" audit . {path}
 
 ### Phase 1 — Backfill (from code)
 
-Read the service's code under `{path}` — entrypoints, route/handler definitions, models/migrations, event publishers/consumers, config/env access, schedulers, file writers, prompt templates. Write one page per domain under `docs_dir`, in the shape `/kairos:docs-update` uses, plus its index line; for a spec that keeps its sections inline, write the [§4.2 sections](../../docs/spec-format.md) instead. What to look for:
+Read the service's code under `{path}` — entrypoints, route/handler definitions, models/migrations, event publishers/consumers, config/env access, schedulers, file writers, prompt templates. Write one page per domain under `docs_dir`, in the shape `/kairos:docs-update` uses, plus its index line; for a spec that keeps its sections inline, write the [inline sections](../../docs/reference/spec.md) instead. What to look for:
 
 | Section | Source signals to look for |
 |---|---|

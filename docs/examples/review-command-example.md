@@ -1,7 +1,7 @@
 # Example — project review slash command (Mode 2)
 
 A minimal template for a **project-authored** review command satisfying the Kairos
-[review contract](../review-contract.md). Copy it into your project's
+[review contract](../reference/review-contract.md). Copy it into your project's
 `.claude/commands/` (e.g. `.claude/commands/review-api.md`), adapt the stack-specific
 checklist, then point a service at it:
 

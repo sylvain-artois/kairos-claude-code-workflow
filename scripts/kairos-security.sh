@@ -7,7 +7,7 @@
 # The level is computed here rather than read by the model, because the rule has a direction:
 # a goal may RAISE its services' level and never lower it, and a model comparing two words in
 # two files gets that wrong in the quiet direction. Levels and dispositions:
-# docs/security-levels.md.
+# docs/reference/security-levels.md.
 #
 # lowered compares the service spec on disk with the one at <ref>. spec.md is inside the
 # tree and agents edit it, so a run could weaken its own gate: a lower level, another

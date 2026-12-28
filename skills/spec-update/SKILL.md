@@ -59,12 +59,12 @@ You update **one service's** `spec.md` from the diff of the story just closed. Y
 
 ## Phase 1 — Update from the diff only
 
-Read the current `{path}/spec.md`. Using the [§4.2 format](../../docs/spec-format.md), update the observable-behavior sections **from the diff only**: new/changed endpoints, events, database tables, env vars, dependencies, behavioral contracts, cron/file-output/LLM-prompt sections.
+Read the current `{path}/spec.md`. Using the [inline sections format](../../docs/reference/spec.md), update the observable-behavior sections **from the diff only**: new/changed endpoints, events, database tables, env vars, dependencies, behavioral contracts, cron/file-output/LLM-prompt sections.
 
 - **Apply only additions/modifications the diff supports.** Never delete content you cannot tie to the diff — if unsure, leave it and note the uncertainty rather than guess.
 - Keep it concise: prune entries the diff shows as removed; do not accumulate narration that isn't observable behavior.
 - Set the header `**Last updated**: STORY-{NNN} ({date})`.
-- Preserve the §4.2 structure — standard headings, tables only where the format uses them, no empty sections.
+- Preserve the structure of the inline sections — standard headings, tables only where the format uses them, no empty sections.
 
 ---
 
@@ -96,4 +96,4 @@ Write the updated `{path}/spec.md` to disk. You do **not** commit — `/kairos:c
 - [ ] Only `{path}/spec.md` was written — no other file touched, no commit made.
 - [ ] Every change is traceable to the scoped diff; nothing was deleted without a diff line explaining it.
 - [ ] The `**Last updated**: STORY-{NNN} ({date})` header was set.
-- [ ] The §4.2 structure is intact; no empty sections emitted.
+- [ ] The structure of the inline sections is intact; no empty sections emitted.

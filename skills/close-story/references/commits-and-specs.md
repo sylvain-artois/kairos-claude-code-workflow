@@ -50,7 +50,7 @@ protect.
 
 ## Phase 4 — Update each service's documentation from the diff
 
-`kairos-docs.sh resolve {WORK} {service.path}` says how the service is documented ([service-docs.md](../../../docs/service-docs.md)):
+`kairos-docs.sh resolve {WORK} {service.path}` says how the service is documented ([documentation reference](../../../docs/reference/documentation.md)):
 
 | `MODE` | Run |
 |---|---|

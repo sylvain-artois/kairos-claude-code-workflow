@@ -37,7 +37,7 @@ For review and security, the digest comes free: the `kairos-diff.sh` run that mi
 # Phase 2(c) — Review command-mode selection
 
 Run the review on the **service-scoped diff** (restricted to that service's path) per the
-[review contract](../../../docs/review-contract.md), resolving `{service.review_command}`:
+[review contract](../../../docs/reference/review-contract.md), resolving `{service.review_command}`:
 
 - *unset, **or** still the `<TODO…>` placeholder `/kairos:init` wrote* → **Mode 1**: run
   `/kairos:review {service.path} --from {WORK} --story STORY-{NNN}`, in a dedicated agent

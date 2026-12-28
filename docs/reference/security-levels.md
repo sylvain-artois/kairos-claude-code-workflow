@@ -1,5 +1,7 @@
 # Security levels
 
+> How far the security gate looks, and what each finding does to a run.
+
 `security_review: true` turns the security gate on for a service. `security_level` says how far it goes.
 
 ```markdown
@@ -8,13 +10,13 @@
 - **security_command**: pnpm audit --prod && gitleaks detect --no-banner
 ```
 
-## Why a level, and not a threshold
+## Choosing
 
-The first gate, `/kairos:gate-security`, runs Anthropic's review prompt word for word. That prompt is tuned to stay quiet: it reports only what it holds at 8/10 or more, and it never reports denial of service, rate limits, vulnerable dependencies, missing hardening, missing audit logs, user content in a model's prompt, or a server-side request where only the path is controlled. Those are sound choices for a pull request on an ordinary service. They also mean that asking to "handle more findings" changes nothing, because the findings were never written.
+- **`standard`**: internal tools, libraries, anything not exposed.
+- **`elevated`**: a product reachable from the Internet.
+- **`hardened`**: authentication, payments, file uploads, multi-tenant rights, fetching addresses users supply. Often better set on one goal than on a whole service, because it adds two agents to every gate pass.
 
-So a higher level changes **what is looked for**, by adding a second reader (`/kairos:gate-security-deep`) beside the first. The original prompt is never edited.
-
-## The three levels
+## Levels
 
 | | `standard` (default) | `elevated` | `hardened` |
 |---|---|---|---|
@@ -22,9 +24,11 @@ So a higher level changes **what is looked for**, by adding a second reader (`/k
 | Confidence floor of the added passes | — | 6/10 | 5/10 |
 | `security_command` | not run | run | run |
 
+`gate-security` runs Anthropic's review prompt, which reports only what it is sure of and leaves whole families out. `gate-security-deep` looks for those: vulnerable dependencies, prompt injection, resource abuse, missing hardening. [Why two passes](../explanation/gates.md#two-security-readers).
+
 A finding below 8/10 is marked `Unconfirmed` and is never more than Medium.
 
-## What stops a run, and what gets fixed
+## What stops a run
 
 This table is the contract every flow applies.
 
@@ -59,11 +63,5 @@ Kairos ships no scanner and picks none. Declare the one your project trusts: a d
 - Exit 0 is clean. Exit 126 or 127, or a tool that cannot reach its database, makes the gate `BLOCKED`, never green. Any other exit is read as findings.
 - Findings on code or dependencies the change does not touch are reported as pre-existing and stop nothing.
 - Add an `allow` rule for it: an unattended run cannot answer a permission prompt ([permissions.md](permissions.md)).
-
-## Which one to choose
-
-- **`standard`**: internal tools, libraries, anything not exposed.
-- **`elevated`**: a product reachable from the Internet.
-- **`hardened`**: authentication, payments, file uploads, multi-tenant rights, fetching addresses users supply. Often better set on one goal than on a whole service, because it adds two agents to every gate pass.
 
 These levels are new and their cost has not been measured on a real run yet. A clean report at any level is one reading of one diff, not a proof.

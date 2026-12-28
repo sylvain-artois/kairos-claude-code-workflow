@@ -10,7 +10,7 @@ The workspace's `spec.md` is the single source of truth for paths and the servic
 
 ## Cardinal rules (do not break)
 
-1. **Read `./spec.md` before anything else.** Use `{spec.project_management_dir}` for the output path and `services[]` (the services table in §3.6 of the spec format) for the "Impacted Services" suggestion. If `./spec.md` is missing, stop and tell the user to run `/kairos:init` first.
+1. **Read `./spec.md` before anything else.** Use `{spec.project_management_dir}` for the output path and `services[]` (the services table) for the "Impacted Services" suggestion. If `./spec.md` is missing, stop and tell the user to run `/kairos:init` first.
 2. **One file out.** The only **file** you may create is `{spec.project_management_dir}/prds/{slug}.md`. Never touch other PRDs, stories, or source code — including to record a reverse dependency on a PRD this one depends on (see Phase 2-bis). (Creating the GitHub milestone in Phase 3.5 is a remote mirror action, not a file write — allowed, opt-in, and never blocking.)
 3. **No silent overwrite.** If the target slug already exists in `prds/`, propose `-v2`, `-revised`, or a user-chosen suffix. Never overwrite.
 4. **English only.** All PRD content is in English.
@@ -65,7 +65,7 @@ date +%Y-%m-%d || echo "(none)"
 1. Read `./spec.md` completely. Extract:
    - `project_name`
    - `project_management_dir` (defaults to `project-management` if absent — but it should be present)
-   - the **services table** from §3.6 (you will use the `name` column)
+   - the **services table** (you will use the `name` column)
    - `issue_tracker` and `issue_repo` (absent = `none`; drives Phase 3.5 only)
 2. If `./spec.md` is absent: stop. Tell the user "No `spec.md` at workspace root — run `/kairos:init` first."
 
@@ -141,7 +141,7 @@ When listing impacted services in §5, draw from the services table you read in 
 
 ### Phase 2-bis — Resolve `depends_on`
 
-`depends_on` is the machine-readable half of §6: the edges of the PRD dependency graph, declared **once**, on the PRD that needs the other. There is no reciprocal `blocks` field — it is the transpose, derived in one pass over every PRD. Full contract: [docs/dependencies.md](../../docs/dependencies.md).
+`depends_on` is the machine-readable half of §6: the edges of the PRD dependency graph, declared **once**, on the PRD that needs the other. There is no reciprocal `blocks` field — it is the transpose, derived in one pass over every PRD. Full contract: [docs/reference/stories.md](../../docs/reference/stories.md).
 
 1. **Propose the edges.** From the §6 prose you just drafted (and the user's input), list the PRDs this feature cannot ship without. Ask when unsure — a wrong edge misorders a plan, an absent one is merely silent.
 2. **Every entry is a PRD slug** — a basename without `.md`, from the active-and-archived list in the dynamic context. Never a path, never a title: PRDs move from `prds/` to `done/` when their last story closes, and a path would break there. Anything that is not a PRD (vendor API, infra, a product decision) stays prose in §6.
@@ -152,7 +152,7 @@ When listing impacted services in §5, draw from the services table you read in 
 4. **Reject cycles.** Using the declared-edges block from the dynamic context, walk the dependencies of each candidate transitively. If this PRD's own slug appears in that closure, **stop** and print the cycle (`a → b → c → a`). Ask which edge to drop. This matters on the `edit` path of Phase 3 and whenever a `-v2` slug re-enters an existing graph.
 5. **Empty is normal.** Most PRDs depend on nothing. Write the line anyway, empty — a stable optional field never has to be inserted later.
 
-**`serves` is the other direction, and there is no phase for it.** The two fields sit on adjacent lines and will be confused otherwise, so hold them apart: `depends_on` points **inward**, at other PRDs Kairos manages — it is resolved against `prds/` + `done/` and cycle-checked, above. `serves` points **outward**, at the host project's own requirement vocabulary (feature lots, hardening tasks, OKRs, compliance controls, spec sections) — ids Kairos knows nothing about. There is nothing to resolve, so nothing is resolved: no lookup, no vocabulary file, no cycle check, no "unknown id" warning, never an error. Write the ids the user gives you, verbatim, and write the line empty when there are none — the normal case, and a project with no such vocabulary must never be asked about it. **Never put a PRD slug in `serves`, never put a requirement id in `depends_on`.** `/kairos:create-story` proposes a per-story subset of this line; what a host derives from it is in [docs/dependencies.md](../../docs/dependencies.md).
+**`serves` is the other direction, and there is no phase for it.** The two fields sit on adjacent lines and will be confused otherwise, so hold them apart: `depends_on` points **inward**, at other PRDs Kairos manages — it is resolved against `prds/` + `done/` and cycle-checked, above. `serves` points **outward**, at the host project's own requirement vocabulary (feature lots, hardening tasks, OKRs, compliance controls, spec sections) — ids Kairos knows nothing about. There is nothing to resolve, so nothing is resolved: no lookup, no vocabulary file, no cycle check, no "unknown id" warning, never an error. Write the ids the user gives you, verbatim, and write the line empty when there are none — the normal case, and a project with no such vocabulary must never be asked about it. **Never put a PRD slug in `serves`, never put a requirement id in `depends_on`.** `/kairos:create-story` proposes a per-story subset of this line; what a host derives from it is in [docs/reference/stories.md](../../docs/reference/stories.md).
 
 ### Phase 3 — Preview and confirm
 
@@ -189,7 +189,7 @@ Report one line — `✓ milestone {slug} created` / `✓ milestone {slug} alrea
 
 Skipped entirely — no probe, no output — when `worktree_mode` is `epic_shared`: there, `/kairos:worktree` Phase 1d owns this check, and it owns it for a reason no other command can meet (compaction has to land on `{spec.default_branch}` *before* `git worktree add`, or the oversized spec is frozen into the tree the agents will read).
 
-**Everywhere else, this is the place.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([service-docs.md](../../docs/service-docs.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
+**Everywhere else, this is the place.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([documentation reference](../../docs/reference/documentation.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
 
 Why here and not in `close-story`, which is where the growth happens:
 

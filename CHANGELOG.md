@@ -18,22 +18,27 @@ where **Changed** says otherwise.
   or your own slash command, a shell command, or `skip`. `/kairos:spec {service} split` moves
   an existing inline spec into pages word for word, and a script proves no line was lost.
   A spec without a `## Documentation` section behaves as before.
-  ([docs/service-docs.md](docs/service-docs.md))
+  ([reference](docs/reference/documentation.md))
 - **`security_level: standard | elevated | hardened`.** The higher levels add
   `/kairos:gate-security-deep`, which looks for what the first reviewer leaves out, run your
   project's own `security_command`, and change what stops a run. A goal can raise its level,
   never lower it, and a run that lowers a service's level raises an alarm.
-  ([docs/security-levels.md](docs/security-levels.md))
+  ([reference](docs/reference/security-levels.md))
 - **`autonomy: delegated`** for the goal flow. A run nobody watches takes the choices that can
   be undone and logs them, gets up to three more rounds while the score rises, and may correct
   a verifier that measures the wrong thing, never the requirement. In a chain, a goal that
   will not converge is parked in a local git ref and the goals that do not need it go on.
   Text after `--` is handed to every agent as your brief. `supervised` is the default.
-  ([docs/goals.md](docs/goals.md))
+  ([reference](docs/reference/goals.md#autonomy))
 - **`depends_on`** in `GOAL.md`. A goal whose dependency is not done is refused.
 
 ### Changed
 
+- **The documentation is reorganized and goal-first.** Pages are sorted by kind (tutorial, how-to,
+  reference, explanation) under an [index](docs/README.md), with new ones on writing goals,
+  overnight runs, worktrees, documenting services, keeping a roadmap with `pm_derive_command`,
+  every command, and the plugin's internals. **Every page moved**: `docs/spec-format.md` is now
+  `docs/reference/spec.md`, `docs/goals.md` is `docs/reference/goals.md`, and so on.
 - **The reminder about the branch security review is off by default.** It fired on
   documentation commits and in sessions that were not running Kairos. The flows do that review
   themselves. `kairos-gate-receipt.sh --set-notice on` brings it back.
@@ -112,7 +117,7 @@ verdict confirmed on disk.
   archived exactly as `/kairos:pursue-goal` does it; the branch security review, the push and
   the PR run once, after the last goal. Every goal is validated upfront, so a chain never
   meets a draft at dawn; any alarm or soft stop stops the whole chain; re-running the same
-  command line resumes it. See [`docs/goals.md` §3](docs/goals.md).
+  command line resumes it. See [`docs/goals.md` §3](docs/reference/goals.md).
 - **Receipt mechanism `kairos-agent`**: a gate run in a dedicated agent, same token proof as
   `kairos-fork`.
 
@@ -226,7 +231,7 @@ No existing command changes behavior; the major version marks the second workflo
 ### Upgrade notes
 
 - Nothing to migrate. The story flow, `spec.md` and the gate receipts are unchanged.
-- To try a goal: grant the permissions in [`docs/permissions.md`](docs/permissions.md) plus
+- To try a goal: grant the permissions in [`docs/permissions.md`](docs/reference/permissions.md) plus
   whatever your `measure.sh` rows call, then `/kairos:create-goal`.
 - Restart Claude Code after updating, so the new agents and skills load.
 
@@ -282,7 +287,7 @@ typologies, found the last four defects this release fixes.
 - **Hooks load at session start** (1.6.0): restart Claude Code after updating.
 - **Gate receipts** (1.6.0 – 1.9.0) live outside your repository; a push is never refused.
 - **Before an unattended epic**, grant the permissions in
-  [`docs/permissions.md`](docs/permissions.md) (1.13.1).
+  [`docs/permissions.md`](docs/reference/permissions.md) (1.13.1).
 - Then the 1.13.4 notes below: stage-2 receipts need a scope token, and `worktree_mode: off`
   inside a linked worktree blocks fixed-container test commands.
 
@@ -1115,7 +1120,7 @@ are what that 89% turned out to be.
   commits with `git add -A`, and an untracked receipt would otherwise enter the very digest
   it certifies.
 
-  See [docs/gate-receipts.md](docs/gate-receipts.md).
+  See [docs/gate-receipts.md](docs/reference/gate-receipts.md).
 
 ### Notes
 
@@ -1260,7 +1265,7 @@ are what that 89% turned out to be.
 ### Added
 
 - **`/kairos:review` — Kairos ships a default reviewer.** Mode 1 of the
-  [review contract](docs/review-contract.md) was a prompt template pasted inline
+  [review contract](docs/reference/review-contract.md) was a prompt template pasted inline
   by `/kairos:close-story`. It is now a command, which makes the default
   reviewer something you can run on its own, point a Mode 2 command at, and fix
   in one place. It is a two-layer default: it prefers Claude Code's native
@@ -1352,7 +1357,7 @@ are what that 89% turned out to be.
     warning, no error. Validation, if a host wants it, is a test in the host
     repo. An empty `Serves` everywhere is the normal case, and a project with
     no such vocabulary sees nothing of the field but the empty line — the same
-    posture [docs/dependencies.md](docs/dependencies.md) already states:
+    posture [docs/dependencies.md](docs/reference/stories.md) already states:
     *Kairos itself draws nothing.*
   - `/create-story` writes `- **Serves**:` in the story template, immediately
     before `- **Issue**:` — the two fields that point *out* of Kairos, kept
@@ -1426,7 +1431,7 @@ are what that 89% turned out to be.
   holding the slugs of the PRDs they cannot ship without — the planning half of
   a dependency graph third-party tools (a scheduler, a Gantt renderer, an LLM
   handed the repo) can read. Kairos ships no renderer: it produces the graph and
-  stops there. Contract in [docs/dependencies.md](docs/dependencies.md).
+  stops there. Contract in [docs/dependencies.md](docs/reference/stories.md).
   - **One direction, never two.** There is no `blocks` / `is_blocked_by` field:
     it is the transpose of `depends_on`, derived in one pass. Storing it would
     mean editing the blocker every time a dependent appears, and keeping two
@@ -1468,7 +1473,7 @@ are what that 89% turned out to be.
   stories onto issues, so agents keep reading the versioned files while humans
   get a project-management surface. Off by default: with `issue_tracker` unset,
   no command touches the network and `gh` is not required. Full guide in
-  [docs/github-issue-tracking.md](docs/github-issue-tracking.md).
+  [docs/github-issue-tracking.md](docs/how-to/mirror-to-github.md).
   - New root-spec fields (`spec.md` §3.7): `issue_tracker`, `issue_repo`,
     `issue_labels`, `issue_body_mode`. `/init` gained Phase 4-bis, which offers
     the mirror only when `git_host` is `github` and `gh` is authenticated.
