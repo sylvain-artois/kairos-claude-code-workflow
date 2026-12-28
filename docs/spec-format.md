@@ -146,6 +146,7 @@ Exactly one of the two fields below MUST be set (XOR):
 | Field | Required | Type | Default | Notes |
 |---|---|---|---|---|
 | `push_mode` | yes | enum | `manual` | `auto` = command pushes directly; `manual` = command prints the `git push` line and waits |
+| `autonomy` | no | enum | `supervised` (default) \| `delegated`. Goal flow only: what a run decides by itself and what stops it. A CLI token `autonomy:` overrides it for one run. See [goals.md §3](goals.md) |
 
 `manual` is the safe default — it covers the common case of an SSH passphrase that the agent's shell cannot unlock.
 

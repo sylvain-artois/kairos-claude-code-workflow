@@ -8,7 +8,7 @@ Kairos is **mostly Markdown**. There's no application code and no build step. Th
 |---|---|
 | `skills/*/SKILL.md` | The canonical slash commands, including the gates (`gate-tests`, `gate-security`, `gate-security-deep`, `review` — run in dedicated agents since F32 — plus the forked `docs-update`, `spec-update` and `qa`). **Edit these.** |
 | `agents/*.md` | `kairos-implement` and `kairos-close`, the per-story agents that `implement-epic` and `implement-wave` delegate to; `kairos-generator` and `kairos-evaluator`, the per-round agents of `pursue-goal`. |
-| `scripts/*.sh` | Scope collection, gate receipts, tree kind, verdict reuse, security level and documentation checks. POSIX `sh`, and must parse under bash 3.2 (macOS). |
+| `scripts/*.sh` | Scope collection, gate receipts, tree kind, verdict reuse, security level, documentation checks, and the two scripts behind delegated runs (parking a goal, checking an amendment). POSIX `sh`, and must parse under bash 3.2 (macOS). |
 | `scripts/tests/run-tests.sh` | The test suite for those scripts and for the injected blocks in the skills. |
 | `hooks/hooks.json` | The receipt hooks (warn, never refuse a push). |
 | `docs/*.md` | Human-facing references (spec format, review contract, concepts, goals, receipts, permissions, tips, the open backlog in `need-help.md`). |

@@ -79,7 +79,7 @@ The first token names the run (and, under worktrees, the tree and branch — not
 Three properties worth knowing before leaving it running overnight:
 
 - **Every goal is validated upfront** (status `ready`, no open questions, `measure.sh` present, services declared) — a chain never discovers a draft goal at dawn. Baselines, though, are measured at each goal's turn: goal B's yardstick runs on the tree goal A already changed, which is the point.
-- **Any stop stops the chain.** An alarm inside a goal surfaces that goal's own question; a goal that ends `budget-limited` or `stalled` halts the chain rather than letting the next goal build on sand.
+- **Any stop stops the chain**, unless you asked for `autonomy: delegated` (below). An alarm inside a goal surfaces that goal's own question; a goal that ends `budget-limited` or `stalled` halts the chain rather than letting the next goal build on sand.
 - **Resume is free.** Finished goals sit under `goals/done/` and are dropped on re-run; an interrupted goal resumes from its `STATE.md` with a fresh budget. Re-running the same command line is always the answer, whatever stopped it.
 
 **Splitting a feature into goals.** Give each goal one finish line a script can check, and order the goals so that each one builds on code the earlier ones have already committed. For example, an engine, then the list view that reads it, then the detail view. A goal that only makes sense after another one comes after it in the list; Kairos does not reorder the goals or run them in parallel.
@@ -94,6 +94,33 @@ git add project-management/goals && git commit -m "goals: contracts and yardstic
 ```
 
 It prints the line that starts `/kairos:pursue-goals {run-slug} {goal-a} {goal-b} …` inside the tree; paste it into a second terminal.
+
+### Leaving a run alone: `autonomy: delegated`
+
+By default (`supervised`) anything the contract does not settle stops the run on a question. That is right when you are there to answer, and a waste of a night when you are not.
+
+```
+/kairos:pursue-goals {run-slug} {goal-a} {goal-b} {goal-c} autonomy:delegated -- Prefer boring solutions. Do not touch the pricing page.
+```
+
+Or `- **autonomy**: delegated` in the root `spec.md`. The text after `--` is your brief: it is handed word for word to every agent of the run.
+
+| Situation | `supervised` | `delegated` |
+|---|---|---|
+| Rounds out, score still rising | the run stops | up to 3 more rounds |
+| Stall | asks | one round with another approach, then the goal is parked |
+| A verifier measures the wrong thing | asks | the verifier is corrected, with proof, twice per goal at most |
+| A product choice that is easy to undo | asks | the most reversible option, logged |
+| A blocking security finding with a clear fix | asks | one round, then the gates again |
+| The same with no clear fix; a costly architecture choice | asks | **asks** |
+| Weakening an assertion or an invariant; leaving the declared services; lowering the security level | asks | **asks** |
+
+- **The finish line does not move.** An amendment changes how a row is measured, never what it asks. A script compares both files with the versions locked at the start and refuses anything else, the evaluator rules on each amendment, and every one is at the top of the pull request.
+- **Parking keeps the work.** A goal that will not converge is saved to `refs/kairos/parked/{slug}`, checked, and only then removed from the shared tree. The chain goes on with the goals that do not need it. The snapshot is **local to your clone**: it is not pushed. Run the goal again, alone or in a chain, and its work comes back.
+- **`depends_on` in `GOAL.md`** says which goals need another's code. Write `none` when it needs nothing: a goal with no `depends_on` line is skipped once an earlier one is parked.
+- **Every choice is written down** when it is taken, with how to undo it, and ends up in the pull request.
+
+`delegated` does not change `push_mode`, and nothing is ever merged for you.
 
 ## 4. Where it runs
 
@@ -120,6 +147,7 @@ Under `in_place` or `off`, run `/kairos:pursue-goal {slug}` where you are. A `te
     RUN.md             one row per round: lot, score, invariants, peak context, wall time
     MEASURE-0..r.txt   the orchestrator's measure after every round
     EVAL-1..e.md       the evaluator's verdicts
+    AMENDMENTS.md      delegated runs only: verifiers corrected during the run, before / after / proof
 ```
 
 There is no token budget. The harness reports a figure that tracks an agent's peak context, not its cost, so `rounds` and `stall` are the only bounds, and `RUN.md` records peak context for what it is.

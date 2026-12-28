@@ -13,9 +13,10 @@ You add **no goal logic of your own**. Each goal is pursued by `/kairos:pursue-g
 ```
 /kairos:pursue-goals {run-slug} {goal-a} {goal-b} [{goal-c} ...]
 /kairos:pursue-goals {run-slug} {goal-a} {goal-b} worktree_mode:in_place push_mode:manual
+/kairos:pursue-goals {run-slug} {goal-a} {goal-b} autonomy:delegated -- {free text}   # keep going on what can be undone
 ```
 
-`$ARGUMENTS` is the **run slug** (it names the tree and the branch, like a wave's slug — not a goal), then the goal slugs **in execution order**, then optional `worktree_mode:` / `push_mode:` tokens with the same grammar and the same scope as `/kairos:pursue-goal`'s (`rounds:` / `stall:` are **not** accepted here — budgets are per-goal, in each `GOAL.md`). Unknown token → stop and ask. For a single goal, `/kairos:pursue-goal {slug}` is the simpler tool; this command accepts one, and says so.
+`$ARGUMENTS` is the **run slug** (it names the tree and the branch, like a wave's slug — not a goal), then the goal slugs **in execution order**, then optional `worktree_mode:` / `push_mode:` / `autonomy:` tokens and an operator brief after `--`, with the same grammar and the same scope as `/kairos:pursue-goal`'s (`rounds:` / `stall:` are **not** accepted here — budgets are per-goal, in each `GOAL.md`). Unknown token → stop and ask. For a single goal, `/kairos:pursue-goal {slug}` is the simpler tool; this command accepts one, and says so.
 
 Under `epic_shared` the flow is, from the main clone:
 
@@ -30,7 +31,7 @@ git add {pm}/goals && git commit -m "goals: contracts and yardsticks"   # a work
 2. **One session, one tree, decided before the first token.** Under `epic_shared` the tree is `{worktree_prefix}-{run-slug}` on `feature/{run-slug}`, built by `/kairos:worktree {run-slug} --goal {goals…}` from the main clone before this session existed; Preflight refuses to run from anywhere else, and never repairs by `cd`.
 3. **Each goal is pursued by the book, read at its turn.** Before each goal, `cat` `${CLAUDE_PLUGIN_ROOT}/skills/pursue-goal/SKILL.md` unless it is already verbatim in your context since the last compaction, and follow it as your own instructions under its § Chained invocation. Never run a goal from a remembered summary of that file.
 4. **Strictly sequential.** Goal k+1 starts only after goal k's docs commit has landed and the tree is clean. Never two goals in flight, never a lot that mixes two contracts.
-5. **Any stop of a goal stops the chain.** An **alarm** ends your turn on that goal's question, exactly as `pursue-goal` phrases it — no `Agent` call before the answer. A **soft stop** (`budget-limited`, `stalled`) also ends the chain: a later goal may build on the unfinished one, and spending its budget on sand is not your call. Print the chain summary with the resume line. Never skip to the next goal on your own.
+5. **Any stop of a goal stops the chain** — under `supervised`. Under `autonomy: delegated` a soft stop **parks** the goal instead (§ Parking a goal), and an alarm still stops everything. An **alarm** ends your turn on that goal's question, exactly as `pursue-goal` phrases it — no `Agent` call before the answer. A **soft stop** (`budget-limited`, `stalled`) also ends the chain: a later goal may build on the unfinished one, and spending its budget on sand is not your call. Print the chain summary with the resume line. Never skip to the next goal on your own outside § Parking.
 6. **You never write code, and the only commits are the per-goal finalizations'** (`finalize.md` § 3.2 and § 3.3, run under `pursue-goal`'s rules). No chain-level commit exists, and nothing is pushed before Phase 2.
 7. **The order is the user's.** You validate it (a broken yardstick will say more), you never reorder the list — if goal B plainly needs goal A and the list says otherwise, that is a question at the go-ahead, not a silent sort.
 8. **You do not tear the worktree down** — the teardown line is printed for the main clone (`epic_shared` only). **English only.**
@@ -74,7 +75,7 @@ test -f ./spec.md && echo "spec.md found" || echo "MISSING: run /kairos:init fir
 
 ### worktree_mode / default_branch / worktree_prefix / push_mode / git_host / PM dir (from spec)
 ```!
-for k in worktree_mode default_branch worktree_prefix push_mode git_host project_management_dir; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
+for k in worktree_mode default_branch worktree_prefix push_mode autonomy git_host project_management_dir; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
 ```
 > `worktree_mode` unset defaults to `off`; `push_mode` unset defaults to `manual`. A `worktree_mode:` / `push_mode:` token in the arguments wins, for this run only.
 
@@ -104,7 +105,7 @@ date +%Y-%m-%d || echo "(none)"
 
 ## Preflight — resolve, verify the tree, validate every goal, one go-ahead
 
-**Step 0 — arguments and tokens.** `RUN_SLUG` = first token; `GOALS` = the following slugs in order; strip and resolve `worktree_mode:` / `push_mode:` exactly as `/kairos:pursue-goal` Preflight step 0 does (print every override; nothing is modified). No run slug or no goal → stop and ask. One goal → proceed, noting `/kairos:pursue-goal` does this without the chain.
+**Step 0 — arguments and tokens.** `RUN_SLUG` = first token; `GOALS` = the following slugs in order; strip and resolve `worktree_mode:` / `push_mode:` / `autonomy:` and the brief exactly as `/kairos:pursue-goal` Preflight step 0 does (print every override; nothing is modified). No run slug or no goal → stop and ask. One goal → proceed, noting `/kairos:pursue-goal` does this without the chain.
 
 **Step 1 — the tree.** `WORK = $(git rev-parse --show-toplevel)`. By effective mode:
 
@@ -117,6 +118,8 @@ date +%Y-%m-%d || echo "(none)"
 - Already under `{pm}/goals/done/{slug}` → **drop it from the chain** and note it (a previous run finished it; this is the resume path working as designed).
 - `{pm}/goals/{slug}/GOAL.md` absent → **stop**: never committed before the worktree was created; name the commit + `/kairos:worktree {RUN_SLUG} --goal {GOALS}` re-join fix.
 - Then the same refusals as `pursue-goal` Preflight step 2, applied to **all** goals upfront: `status` not `ready`, `## Open Questions` not empty, a `services` name missing from the spec's table, `measure.sh` absent — any of them → **stop and name the goal**; a chain that dies on goal 4's draft at dawn wasted goals 1–3's night. Collect every goal's `## Preconditions` and declared services.
+- **`depends_on`**: every slug it names must be under `goals/done/` or **earlier in the list**. Otherwise → **stop and ask**, naming both goals. You never reorder the list yourself.
+- **Parked**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-park.sh" list {WORK}`. A goal of this list found there is a resume: its work comes back at its turn (Phase 1 step 1). Say so in the plan.
 
 Do **not** run any yardstick here: goal B's baseline is measured at B's turn, on the tree goals before it have already changed — that is the point of a chain, not a defect.
 
@@ -127,15 +130,17 @@ Do **not** run any yardstick here: goal B's baseline is measured at B's turn, on
 Tree: {WORK} ({effective worktree_mode})   Branch: {branch}   Push: {effective push_mode}
 
 Goals, in execution order:
-  1. {slug}: {title}   (budget: rounds {n} · stall {m})   services: {…}
+  1. {slug}: {title}   (budget: rounds {n} · stall {m})   services: {…}   {needs: {depends_on}} {resumes parked work}
   2. ...
 {dropped, already done: {slugs} — skipped}
 Preconditions (yours to confirm, all goals): {merged list}
+Autonomy: {effective autonomy}{delegated: " — up to 3 extra rounds and one pivot per goal, wrong verifiers amended (2 per goal), reversible choices taken and logged; a goal that will not converge is parked, goals that need it are skipped, the rest go on"}
+{Operator brief: verbatim, when any}
 
 Each goal runs exactly as /kairos:pursue-goal says (rounds of a fresh generator on lots of 2–3 rows,
 my measure after each, one evaluator pass on green, then its gates and its own commits + archive),
 with push, PR and branch security review deferred to the end of the chain. Any alarm or soft stop
-(budget, stall) stops the whole chain and I ask. After the last goal: branch security review, one
+(budget, stall) stops the whole chain and I ask{delegated: " — except a soft stop, which parks the goal"}. After the last goal: branch security review, one
 push ({push_mode}), one PR/MR covering every goal.
 
 Proceed? [Y/n]
@@ -147,22 +152,36 @@ Proceed? [Y/n]
 
 For each remaining goal, in order:
 
-1. **Clean-tree check.** `git -C {WORK} status --porcelain --untracked-files=all` must be empty (strays like `.playwright-mcp/` → name them, continue). Dirty is legitimate in exactly one case: the paths belong to **this** goal's services or `{GOAL_DIR}`, and this goal's `STATE.md` says `run_status: pursuing | budget-limited | stalled` — that is a resume, and `pursue-goal` picks it up. Anything else dirty → **stop and ask**: a previous goal that finalized left nothing behind, so this is work nobody accounted for.
+1. **Clean-tree check.** `git -C {WORK} status --porcelain --untracked-files=all` must be empty (strays like `.playwright-mcp/` → name them, continue). Dirty is legitimate in exactly one case: the paths belong to **this** goal's services or `{GOAL_DIR}`, and this goal's `STATE.md` says `run_status: pursuing | budget-limited | stalled` — that is a resume, and `pursue-goal` picks it up. A goal listed by `kairos-park.sh list` → on the clean tree, `kairos-park.sh restore {WORK} {slug}`; `CONFLICT` → nothing was changed: under `supervised` stop and ask, under `delegated` leave it parked, note it, and treat it as § Parking says. Anything else dirty → **stop and ask**: a previous goal that finalized left nothing behind, so this is work nobody accounted for.
 2. **Pursue it.** Apply cardinal rule 3 (`cat` the file unless fresh in context), then run `/kairos:pursue-goal {slug}` as your own instructions under its **§ Chained invocation**: its Preflight step 1 is replaced by your step 1 (tree `{WORK}`, the chain's branch), its step 4 prompt is skipped (print the block, ask nothing), its Phase 3 ends after `finalize.md` § 3.3 — gates, source commit, specs, archive to `goals/done/{slug}` all included; branch review, push, PR, teardown all excluded. Every other rule of that file — the lock, your own measures, lots, signals, alarms, owner rulings — applies unchanged.
 3. **On the goal's outcome:**
    - **achieved** → print the tick and move on: `✓ {i}/{N} goal {slug} — contract {m}/{m}, {r} round(s), {e} evaluation(s), commits {SRC_SHA}+docs`.
    - **alarm** → the chain stops where the goal stopped: relay the goal's own `⛔ … go / abort` question verbatim and **end your turn on it**. `go` resumes inside that goal per `pursue-goal`'s rules; `abort` → print the chain summary (the finished goals stay committed and archived) and stop.
-   - **budget-limited / stalled** → stop the chain (cardinal rule 5). Print the summary; re-running the same `/kairos:pursue-goals` line resumes: finished goals are under `goals/done/` and are dropped by Preflight step 2, the stopped goal resumes from its `STATE.md` with a fresh budget.
+   - **budget-limited / stalled** → stop the chain (cardinal rule 5). Print the summary; re-running the same `/kairos:pursue-goals` line resumes: finished goals are under `goals/done/` and are dropped by Preflight step 2, the stopped goal resumes from its `STATE.md` with a fresh budget. Under `delegated` → park it.
+
+### Parking a goal (`autonomy: delegated` only)
+
+The tree is shared and the goal's work is uncommitted, so the next goal needs it out of the way — kept, not lost.
+
+1. `STATE.md` holds the reason and the next step ([autonomy.md](../pursue-goal/references/autonomy.md) § Stopping a goal).
+2. ```bash
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-park.sh" save {WORK} {slug} "{stalled | budget-limited}: {score}"
+   ```
+   It saves everything pending to `refs/kairos/parked/{slug}`, reads it back, and only then cleans the tree. `REFUSED` → the chain stops, as under `supervised`. `LEFTOVER` → stop and ask: those files are not yours to delete. **Never do by hand what it refuses**: no `git stash`, `checkout`, `reset` or `clean`.
+3. **Skip what stands on it.** A later goal is skipped when its `depends_on` names the parked goal, or a skipped one — and also when it has **no `depends_on` line at all**: a goal that does not say is assumed to need the code before it. `depends_on: none` is what lets it run.
+4. Print `⏸ {i}/{N} goal {slug} parked — {reason}; skipped: {slugs | none}` and go on.
+
+Two parked goals in one chain → stop the chain: the trouble is probably not in the goals.
 
 ---
 
 ## Phase 2 — Finalize the branch, once
 
-Runs only when **every** goal of the chain is archived. (Re-invoked with all goals already done → start here.)
+Runs only when **every** goal of the chain is archived — or, under `delegated`, when every goal is archived, parked or skipped and at least one was archived in this branch. (Re-invoked with all goals already done → start here.)
 
 1. **Branch security review (stage 2).** Exactly `pursue-goal`'s `references/finalize.md` § 3.4, over the whole branch: skip (and record the skip) when every service impacted by **any** goal of the chain was at security level `off` for that goal; otherwise mint the token with `kairos-diff.sh {WORK} --branch origin/HEAD --names`, delegate the pass to a `general-purpose` agent running the built-in `security-review` skill, **any High or Critical is an alarm**, and any Medium when one of those levels was `hardened` (a fix, on `go`, is one more generator round on the goal whose files are cited — re-read rule 3 — then this step again, once), then the receipt with `--mechanism native-skill --scope-token {token}`. A commit between mint and receipt stales the token: mint again.
 2. **Push** per effective `push_mode` — `auto` → `git -C {WORK} push -u origin {branch}`; `manual` → print the command and wait for "pushed" or "skip" (on "skip", note that re-running resumes here).
-3. **PR / MR**, per `git_host`, one for the chain: title from `{RUN_SLUG}`, body = one section per goal — its objective, its contract table with verdicts, its Medium/Low findings — plus each `STATE.md`'s `For the human` section (read them from `goals/done/{slug}/`). **Never auto-merge.**
+3. **PR / MR**, per `git_host`, one for the chain: title from `{RUN_SLUG}`, body = one section per goal — its objective, its contract table with verdicts, its Medium/Low findings — plus each `STATE.md`'s `For the human` section (read them from `goals/done/{slug}/`). **At the top, before anything else**: the goals parked or skipped, with the reason, and every amendment (`AMENDMENTS.md`), before and after. **Never auto-merge.**
 4. **Teardown: print, do not run** (`epic_shared` only — otherwise one line: `Worktree: none (worktree_mode: {effective})`):
    ```
    Chain published. To reclaim the worktree, from the MAIN CLONE:
@@ -182,6 +201,9 @@ Runs only when **every** goal of the chain is archived. (Re-invoked with all goa
   Branch:   {branch} {pushed | push pending}   PR/MR: {created | printed | n/a}
   Security: branch review {clean | n findings | skipped: reason}
   Run files: {pm}/goals/done/{slug}/ per goal
+{delegated: parked and skipped goals, reason, and for each parked one:}
+  ⏸ {slug} — {score}, {reason}. Kept in refs/kairos/parked/{slug}, in this clone only (never pushed).
+     Resume: /kairos:pursue-goals {RUN_SLUG} {parked and skipped slugs}
 {if stopped early:}
   ⛔ Stopped at goal {slug} ({i}/{N}): {reason — alarm | budget-limited | stalled}
   Finished goals stay committed and archived. Resume: /kairos:pursue-goals {RUN_SLUG} {original list}
@@ -200,7 +222,7 @@ Runs only when **every** goal of the chain is archived. (Re-invoked with all goa
 | `rounds:` / `stall:` token at chain level | Stop and ask — budgets are per-goal, in each `GOAL.md`. |
 | Dirty tree at a goal's turn, not that goal's own resume | Stop and ask; never clean it yourself. |
 | Alarm inside a goal | The goal's question, verbatim; the chain waits on it. |
-| A goal ends budget-limited / stalled | Chain stops; summary + resume line; later goals untouched. |
+| A goal ends budget-limited / stalled | `supervised`: chain stops; summary + resume line; later goals untouched. `delegated`: § Parking a goal. |
 | High/Critical in the branch review | Alarm; on `go`, one delegated round on the cited goal, then step 2.1 once more. |
 | Push deferred or failed | Note it; branch and tree stay; re-running resumes at Phase 2. |
 | Re-invoked after any stop | Preflight step 2 drops the goals already in `done/`; the rest replays. |
@@ -214,7 +236,7 @@ Always prefer **stopping and asking** over silently working around.
 - [ ] `spec.md` and every listed `GOAL.md` were read first; every override was printed; goal order was the user's, never resorted.
 - [ ] Preflight validated **all** goals before the first round; the chain plan was the only routine prompt of the chain.
 - [ ] Before each goal, `pursue-goal`'s file was actually (re)read when not verbatim in context; each goal ran under § Chained invocation — its own gates, measures, lock, commits and archive, no push, no PR, no branch review.
-- [ ] Goals ran strictly sequentially; a clean tree was verified between goals; no alarm or soft stop was skipped past; between an alarm and the user's answer, no `Agent` call touched the goal.
+- [ ] Goals ran strictly sequentially; a clean tree was verified between goals; no alarm was skipped past, and no soft stop outside § Parking; between an alarm and the user's answer, no `Agent` call touched the goal.
 - [ ] I wrote no code and made no commit of my own; nothing was pushed before Phase 2; the branch review ran once over `origin/HEAD...` with a minted token, and a High/Critical never reached the push.
 - [ ] `push_mode` was honoured; the PR body covered every goal; teardown was printed, never run, and only under `epic_shared`.
 - [ ] Output, commit messages and run files are in English.

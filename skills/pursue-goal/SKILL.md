@@ -14,9 +14,10 @@ The workspace's `spec.md` is the single source of truth for paths, services, bra
 /kairos:pursue-goal {slug}                                   # {pm}/goals/{slug}/
 /kairos:pursue-goal {slug} rounds:6 stall:2                  # override GOAL.md's budget for this run
 /kairos:pursue-goal {slug} worktree_mode:off push_mode:manual  # override spec.md for this run only
+/kairos:pursue-goal {slug} autonomy:delegated -- {free text}   # decide what can be undone; the text is your brief
 ```
 
-`$ARGUMENTS` is the slug followed by optional `key:value` tokens. `worktree_mode:` takes `epic_shared` | `in_place` | `off` | `on` (≡ `epic_shared`); `push_mode:` takes `auto` | `manual`; `rounds:` and `stall:` take integers. Any other token or value → **stop and ask**. Strip the tokens, announce every override in Preflight, and never edit `spec.md` or `GOAL.md`.
+`$ARGUMENTS` is the slug followed by optional `key:value` tokens. `worktree_mode:` takes `epic_shared` | `in_place` | `off` | `on` (≡ `epic_shared`); `push_mode:` takes `auto` | `manual`; `rounds:` and `stall:` take integers; `autonomy:` takes `supervised` | `delegated`. Everything after a standalone `--` is the **operator brief**, free text, never parsed for tokens. Any other token or value → **stop and ask**. Strip the tokens, announce every override in Preflight, and never edit `spec.md` or `GOAL.md`.
 
 ## Chained invocation (under `/kairos:pursue-goals`)
 
@@ -30,9 +31,9 @@ When `/kairos:pursue-goals` drives this file — several goals, one shared tree 
 
 1. **Read `./spec.md`, then `GOAL.md`, before anything else.** `spec.md` missing → "run `/kairos:init` first". Goal missing → list the goals that exist. `measure.sh` missing → "run `/kairos:create-goal` again": a goal without a yardstick cannot be pursued.
 2. **One session, one tree, decided before the first token.** You never change directory mid-run and never create the tree you stand in. Under `epic_shared` the tree is the goal worktree `/kairos:worktree {slug} --goal` built from the main clone before this session existed; Preflight refuses to run from anywhere else.
-3. **The contract is locked.** `GOAL.md` and `measure.sh` are hashed at Preflight and re-hashed after every agent returns. A changed hash is an alarm, whoever changed it. If an assertion is wrong, the run stops and the user rewrites it — an agent never does.
+3. **The contract is locked.** `GOAL.md` and `measure.sh` are hashed at Preflight and re-hashed after every agent returns. A changed hash is an alarm, whoever changed it. If an assertion is wrong, the run stops and the user rewrites it — an agent never does. Under `delegated`, a wrong *verifier* (never the assertion) may be amended by you, through the procedure and the script of `references/autonomy.md`.
 4. **The yardstick is yours to run, and it is the only score.** After every generator round *you* run `sh {GOAL_DIR}/measure.sh` and record its lines. A `CLAIMS_DONE` you cannot reproduce is a `CONTINUE`.
-5. **Signals feed, alarms stop.** A FAIL row, a red test, a review finding, a defect the evaluator found are **signals**: written to the run files and handed to the next round. An **alarm** stops the run and ends your turn on a question: a hash mismatch; a change outside the declared `services` (`{GOAL_DIR}` aside); an invariant still FAIL on the round *after* the one that first reported it; a security finding the level stops (always High/Critical — [security-levels.md](../../docs/security-levels.md)); a security level lowered during the run; `BLOCKED` from any agent; budget out; stall. Alarms are not overridable by any token.
+5. **Signals feed, alarms stop.** A FAIL row, a red test, a review finding, a defect the evaluator found are **signals**: written to the run files and handed to the next round. An **alarm** stops the run and ends your turn on a question: a hash mismatch; a change outside the declared `services` (`{GOAL_DIR}` aside); an invariant still FAIL on the round *after* the one that first reported it; a security finding the level stops (always High/Critical — [security-levels.md](../../docs/security-levels.md)); a security level lowered during the run; `BLOCKED` from any agent; budget out; stall. Alarms are not overridable by any token — except that `autonomy: delegated` turns the ones listed in [`references/autonomy.md`](references/autonomy.md) into a bounded, logged decision of yours, and no others.
 6. **Only the decision table launches a round.** Red rows → the next round with its lot; all green → the evaluator; evaluator FAIL → a round on its rows; alarm → nothing. A doubt of *yours* about the product — a wording, a scope, something the user might not want — is a **question to the user, never a round**: you have no product authority, and a round spends the user's budget on your opinion.
 7. **A word from the user mid-round is an owner ruling.** When the user speaks while an agent runs, relay the ruling to that agent with `SendMessage` (load it with `ToolSearch` if needed) rather than killing the round, append it verbatim to `STATE.md` under `### Owner ruling ({date}, round {r})`, and hand the same reading to the next evaluator prompt. Never edit `GOAL.md` for it: a ruling that contradicts a contract row or an invariant is an alarm, not a rewrite.
 8. **Fresh context per agent, one lot per round.** Each generator round and each evaluator pass is a new `Agent` call (`subagent_type: kairos:kairos-generator` / `kairos:kairos-evaluator`), never `general-purpose`, never `isolation: worktree`, strictly sequential. Agents inherit your working directory, which *is* the run's tree, and are still passed `{WORK}` explicitly. A round works on **two or three rows you name**, never on the whole contract: a generator's cost grows with the square of its turns, and the lot is what keeps a round short. **The evaluator never receives the generator's report** — it judges the disk.
@@ -40,7 +41,7 @@ When `/kairos:pursue-goals` drives this file — several goals, one shared tree 
 10. **The generator never commits; you commit once, at the end.** All work stays uncommitted until finalization, which is exactly what lets `/kairos:gate-tests`, `/kairos:review` and `/kairos:gate-security` read it unchanged: to them the goal is one pending change set. No checkpoint commit, no `git stash`, ever.
 11. **You do not tear the worktree down** — the teardown line is printed for the main clone (`epic_shared` only). **English only.**
 
-A run lasts hours and your context will be compacted; only the head of this file is re-attached afterwards. **After a compaction, `cat` this file again from its base directory before the next round**, and `references/finalize.md` before Phase 3 — the run files on disk carry the state, this file carries the rules.
+A run lasts hours and your context will be compacted; only the head of this file is re-attached afterwards. **After a compaction, `cat` this file again from its base directory before the next round**, `references/autonomy.md` when `STATE.md` says `autonomy: delegated`, and `references/finalize.md` before Phase 3 — the run files on disk carry the state, this file carries the rules.
 
 ---
 
@@ -77,11 +78,11 @@ fi
 test -f ./spec.md && echo "spec.md found" || echo "MISSING: run /kairos:init first"
 ```
 
-### worktree_mode / default_branch / worktree_prefix / push_mode / git_host / PM dir / derive command (from spec)
+### worktree_mode / default_branch / worktree_prefix / push_mode / autonomy / git_host / PM dir / derive command (from spec)
 ```!
-for k in worktree_mode default_branch worktree_prefix push_mode git_host project_management_dir pm_derive_command; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
+for k in worktree_mode default_branch worktree_prefix push_mode autonomy git_host project_management_dir pm_derive_command; do v=$(grep -m1 -E "^\- \*\*$k\*\*:" ./spec.md 2>/dev/null | sed -E 's/.*: *//'); echo "$k: ${v:-<unset>}"; done || echo "(none)"
 ```
-> `worktree_mode` unset defaults to `off`; `push_mode` unset defaults to `manual`. Spec values — a `worktree_mode:` / `push_mode:` token in the arguments wins, for this run only.
+> `worktree_mode` unset defaults to `off`; `push_mode` unset defaults to `manual`; `autonomy` unset defaults to `supervised`. Spec values — a `worktree_mode:` / `push_mode:` / `autonomy:` token in the arguments wins, for this run only.
 
 ### Goals in this tree (slug · status · run state) — archived goals live under `goals/done/` and are not listed
 ```!
@@ -109,7 +110,7 @@ date +%Y-%m-%d || echo "(none)"
 
 ## Preflight — resolve, verify the tree, load the goal, take the baseline
 
-**Step 0 — tokens.** Effective `worktree_mode` = spec value (unset → `off`) unless overridden; effective `push_mode` = spec value (unset → `manual`) unless overridden; `rounds` / `stall` = `GOAL.md`'s `budget` line unless `rounds:` / `stall:` override them. There is **no token budget**: the `Agent` result reports a figure that tracks the agent's peak context, not its cost, so `rounds` and `stall` are the only bounds and the run never claims otherwise. Print every override:
+**Step 0 — tokens.** Effective `worktree_mode` = spec value (unset → `off`) unless overridden; effective `push_mode` = spec value (unset → `manual`) unless overridden; effective `autonomy` = spec value (unset → `supervised`; any other value → stop and ask) unless overridden, and `delegated` → read `references/autonomy.md` now; `rounds` / `stall` = `GOAL.md`'s `budget` line unless `rounds:` / `stall:` override them. There is **no token budget**: the `Agent` result reports a figure that tracks the agent's peak context, not its cost, so `rounds` and `stall` are the only bounds and the run never claims otherwise. Print every override:
 ```
 ⚙ {key} overridden: spec/GOAL.md says {value}, this run uses {effective} (CLI override). Nothing is modified.
 ```
@@ -130,16 +131,16 @@ The mode override changes topology only. **Nothing that reads the diff — the y
 
 In `in_place`/`off`, a `LINKED-WORKTREE` line is worth naming in the run plan: the test gate follows git, and a fixed-container `test_command` will come back `BLOCKED` at finalization.
 
-**Step 2 — the goal.** Read `GOAL.md` in full. Refuse, plainly, when: `status` is not `ready` (a `draft` names what keeps it there; an `achieved` goal is done); `## Open Questions` is not empty ("A loop does not settle an ambiguity, it propagates one"); a name in `services` is not in the spec's table (never invent a path); `measure.sh` is absent. Hold `SERVICES` with their paths from the table, and the `## Preconditions` list — print it in the run plan for the operator to confirm, since nothing in the run checks it. Hold, per contract row, the **service its verifier runs against** (a `tests_{service}` helper, a path under a service, a probe against a service's origin): the lots are cut along it.
+**Step 2 — the goal.** Read `GOAL.md` in full. Its slug in `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-park.sh" list {WORK}` → its unfinished work was parked by a chain: with a clean tree, `kairos-park.sh restore {WORK} {slug}`, then read on (this is a resume); `REFUSED` or `CONFLICT` → stop and ask. Refuse, plainly, when: a goal its `depends_on` names is not under `goals/done/` in this tree; `status` is not `ready` (a `draft` names what keeps it there; an `achieved` goal is done); `## Open Questions` is not empty ("A loop does not settle an ambiguity, it propagates one"); a name in `services` is not in the spec's table (never invent a path); `measure.sh` is absent. Hold `SERVICES` with their paths from the table, and the `## Preconditions` list — print it in the run plan for the operator to confirm, since nothing in the run checks it. Hold, per contract row, the **service its verifier runs against** (a `tests_{service}` helper, a path under a service, a probe against a service's origin): the lots are cut along it.
 
 **Step 3 — lock and baseline.**
 ```bash
-git -C {WORK} hash-object {GOAL_DIR}/GOAL.md {GOAL_DIR}/measure.sh      # hold both: LOCK
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-amendment.sh" lock {GOAL_DIR}   # two hashes, GOAL.md then measure.sh: hold them as LOCK
 sh {GOAL_DIR}/measure.sh | tee {GOAL_DIR}/MEASURE-0.txt
 ```
 A `rc=127` or `no such path` line is a broken row, not a red one → **stop and ask** (the row is the user's). On a fresh run every `C*` row should be FAIL and every `I*` PASS; a green `C*` is worth one sentence — it measures nothing — but does not stop the run.
 
-`STATE.md` absent → write it (this is a fresh run); present with `run_status: pursuing | budget-limited | stalled` → this is a **resume**: keep it, note its last round, and the round counter restarts at 1 with the whole budget. `RUN.md` absent → write its header. Both live in `{GOAL_DIR}`:
+`STATE.md` absent → write it (this is a fresh run); present with `run_status: pursuing | budget-limited | stalled` → this is a **resume**: keep it, note its last round, refresh `autonomy:` and the brief from this invocation, and the round counter restarts at 1 with the whole budget. `RUN.md` absent → write its header. Both live in `{GOAL_DIR}`:
 
 ```markdown
 ---
@@ -147,8 +148,10 @@ run_status: pursuing          # pursuing | achieved | unmet | budget-limited | s
 round: 0
 score: {SCORE line from MEASURE-0.txt}
 lock: {GOAL.md hash} {measure.sh hash}
+autonomy: {effective autonomy}
 started: {date}
 ---
+{### Operator brief — the text after `--`, verbatim, when there is one}
 ## Where things stand
 ## Recipes
 {commands that work in this tree — rebuild, test a subset, measure a subset, start the app — and verified file:line pointers; the next round reads this before any code}
@@ -168,6 +171,8 @@ started: {date}
 ## Goal run — {slug}: {title}
 Tree: {WORK} ({effective worktree_mode})   Branch: {branch}   Push: {effective push_mode}
 Services: {SERVICES}   Security: {level per service}   Budget: {rounds} rounds · stall {stall}
+Autonomy: {effective autonomy}{delegated: " — up to 3 extra rounds, one pivot, 2 amendments of a wrong verifier; reversible choices taken and logged"}
+{Operator brief: verbatim, when any}
 Baseline: SCORE {n}/{m} · INVARIANTS {i}/{j} · JUDGE {k} pending
 First lot: {LOT}
 Preconditions (yours to confirm): {list}
@@ -193,7 +198,7 @@ For `r` from 1 to `rounds`:
 
 > **Agent prompt — round {r} of goal {slug}** (`subagent_type: kairos:kairos-generator`)
 >
-> Pursue goal `{slug}`: `GOAL_DIR={GOAL_DIR}`, `WORK={WORK}`, branch `{branch}`. Round {r} of {rounds}. **Your lot: {LOT}.** Make these rows PASS and leave the other rows alone — touch no code they do not need; if a row of the lot cannot go green without another red row, take that row too and say so in `STATE.md`. Read `GOAL.md`, then `STATE.md` (its `Recipes` before any code), `MEASURE-{r-1}.txt`{, and `EVAL-{n}.md` — its FAIL rows are your lot}. Measure with `sh {GOAL_DIR}/measure.sh {LOT} {every I* id}` while you work, and run the full yardstick once before you return. Run every test through the narrowest selector that covers it (`-k`, a single file) — never the service's full suite, which belongs to the gates. Budget for this round: 60 tool calls, firm — note your tally in `STATE.md` (`calls: ~n`) each time you measure, and at 60 stop opening new work: measure, write `STATE.md` (Recipes included), return `CONTINUE`. If I message you to hand back, you have at most 5 more calls: finish the current edit, measure the lot, write `STATE.md`, return `CONTINUE`. Run git as `git -C {WORK} …`, do not change directory, do not commit, stage or stash, do not touch `GOAL.md` or `measure.sh`. {When an invariant was FAIL in MEASURE-{r-1}: "`I{x}` is FAIL — restore it before anything else; if it is still FAIL when I measure, the run stops."} {Owner rulings from STATE.md, verbatim, when any.} {NEXT from the previous report, if any.} Leave the work uncommitted.
+> Pursue goal `{slug}`: `GOAL_DIR={GOAL_DIR}`, `WORK={WORK}`, branch `{branch}`. Round {r} of {rounds}. **Your lot: {LOT}.** Make these rows PASS and leave the other rows alone — touch no code they do not need; if a row of the lot cannot go green without another red row, take that row too and say so in `STATE.md`. Read `GOAL.md`, then `STATE.md` (its `Recipes` before any code), `MEASURE-{r-1}.txt`{, and `EVAL-{n}.md` — its FAIL rows are your lot}. Measure with `sh {GOAL_DIR}/measure.sh {LOT} {every I* id}` while you work, and run the full yardstick once before you return. Run every test through the narrowest selector that covers it (`-k`, a single file) — never the service's full suite, which belongs to the gates. Budget for this round: 60 tool calls, firm — note your tally in `STATE.md` (`calls: ~n`) each time you measure, and at 60 stop opening new work: measure, write `STATE.md` (Recipes included), return `CONTINUE`. If I message you to hand back, you have at most 5 more calls: finish the current edit, measure the lot, write `STATE.md`, return `CONTINUE`. Run git as `git -C {WORK} …`, do not change directory, do not commit, stage or stash, do not touch `GOAL.md` or `measure.sh`. {When an invariant was FAIL in MEASURE-{r-1}: "`I{x}` is FAIL — restore it before anything else; if it is still FAIL when I measure, the run stops."} {Owner rulings and the operator brief from STATE.md, verbatim, when any.} {Under `delegated`: "On a product choice that is easy to undo, take the most reversible option and write it under `For the human`; return `BLOCKED` only for what is costly to undo."} {NEXT from the previous report, if any.} Leave the work uncommitted.
 
 While the agent runs you may answer the user from the disk (`git status`, `docker ps`) — never with a score, which only your measure gives — and you relay any ruling as rule 7 says.
 
@@ -214,7 +219,7 @@ On return, in this order, without spawning anything:
 6. **Decide.**
    - `BLOCKED` → alarm (reason verbatim).
    - `C*` all PASS and `I*` all PASS → **Phase 2**.
-   - Otherwise, red rows remain: the PASS count has failed to exceed its previous best for `stall` consecutive rounds → **stalled** (alarm); `r = rounds` → **budget-limited**; else the next round, with the next lot.
+   - Otherwise, red rows remain: the PASS count has failed to exceed its previous best for `stall` consecutive rounds → **stalled** (alarm); `r = rounds` → **budget-limited**; under `delegated`, `references/autonomy.md` first for both; else the next round, with the next lot.
 
 Print one line per round: `↻ round {r}/{rounds} — lot {LOT} — SCORE {n}/{m} · INVARIANTS {i}/{j} · {refine|pivot} · calls {calls} · peak-ctx {peak-ctx}`.
 
@@ -234,14 +239,14 @@ A fix that would change a contract row, an invariant or `measure.sh` is never pr
 
 > **Agent prompt — evaluate goal {slug}** (`subagent_type: kairos:kairos-evaluator`)
 >
-> Judge goal `{slug}`: `GOAL_DIR={GOAL_DIR}`, `WORK={WORK}`. This is evaluation {n}. The orchestrator measured `MEASURE-{r}.txt` all-PASS; verify it, audit every test the diff adds or changes, rule on every JUDGE row against its threshold, read the diff for the invariants, and explore around each assertion for at most {an effort you set: e.g. 20 tool calls}. Run any test you check through the narrowest selector that reaches it — never the service's full suite, which is the test gate's to run. {Owner rulings from STATE.md, verbatim, when any: "Judge {row} against this reading."} Run git as `git -C {WORK} …`. Write `{GOAL_DIR}/EVAL-{n}.md`; change nothing else.
+> Judge goal `{slug}`: `GOAL_DIR={GOAL_DIR}`, `WORK={WORK}`. This is evaluation {n}. The orchestrator measured `MEASURE-{r}.txt` all-PASS; verify it, audit every test the diff adds or changes, rule on every JUDGE row against its threshold, read the diff for the invariants, and explore around each assertion for at most {an effort you set: e.g. 20 tool calls}. Run any test you check through the narrowest selector that reaches it — never the service's full suite, which is the test gate's to run. {Owner rulings from STATE.md, verbatim, when any: "Judge {row} against this reading."} {The operator brief, verbatim, when any.} {When `AMENDMENTS.md` exists: "Rule on every amendment in it."} Run git as `git -C {WORK} …`. Write `{GOAL_DIR}/EVAL-{n}.md`; change nothing else.
 
 Do not paste the generator's report into this prompt, and do not summarize it: the evaluator judges the disk.
 
 On return: re-check the lock and the scope (1b steps 1–2), log the row (`actor: evaluator`, `lot: —`), then:
 - `STATUS: PASS` → **Phase 3**.
 - `STATUS: FAIL` → its rows are signals. Budget left → **another round** (1a, its FAIL rows as the lot, `EVAL-{n}.md` named in the prompt); the round's measure must still be all-PASS before the evaluator runs again. Budget out → **budget-limited**, and say the yardstick was green but the judge was not.
-- `STATUS: BLOCKED` → alarm.
+- `STATUS: BLOCKED`, or a FAIL on an amendment → alarm.
 
 The evaluator gets at most **one pass per green yardstick**: after its FAIL, the next pass happens only after a generator round. Never re-run it hoping for a kinder verdict — and never launch a round it did not call for (rule 6).
 
@@ -267,10 +272,13 @@ The evaluator gets at most **one pass per green yardstick**: after its FAIL, the
   Rounds:     {r} ({refine ×a, pivot ×b})   Evaluations: {e}   Peak context: {largest peak-ctx | not reported}
   Gates:      tests {…} · review {n crit / n high / n med / n low} · security {clean | n | skipped} · branch review {clean | n | skipped}
   Docs:       {per service: updated | unchanged | skipped}
+{delegated:}
+  Decided:    {n} choice(s) taken for you — {one line each, from STATE.md § For the human}
+  Amended:    {row: old verifier → new verifier, reason} | none   Extra rounds: {n}
   Commit:     {sha} {subject}   Branch: {branch} {pushed | push pending}   PR/MR: {created | printed | n/a}
   Run files:  {pm}/goals/done/{slug}/ — RUN.md, STATE.md, MEASURE-0..{r}.txt, EVAL-1..{e}.md
 ```
-On a soft stop, replace the last three lines with the state of the tree (still under `{pm}/goals/{slug}/`) and the resume line. Never print a token total: the run has none.
+On a soft stop, replace the last lines, from `Gates` on, with the state of the tree (still under `{pm}/goals/{slug}/`) and the resume line. Never print a token total: the run has none.
 
 ---
 
@@ -286,6 +294,7 @@ On a soft stop, replace the last three lines with the state of the tree (still u
 | Lock mismatch, out-of-scope path, invariant FAIL twice, `BLOCKED`, High/Critical security, stall | Alarm: end the turn on `go / abort`; no `Agent` call before the answer. |
 | You doubt a product choice the tree makes | A question to the user, never a round (rule 6). |
 | The user speaks during a round | Owner ruling: `SendMessage` to the agent, `STATE.md`, next evaluator prompt (rule 7). |
+| `autonomy: delegated` and any row above or below | `references/autonomy.md` decides first; what it calls an alarm is one. |
 | Rounds out with red rows | Budget-limited: `STATE.md` updated, tree kept, nothing pushed, resume line printed. |
 | Evaluator FAIL with no round left | Budget-limited, saying the yardstick was green and the judge was not. |
 | Push deferred or failed | Note it; branch and tree stay; re-running resumes at Phase 3 step 5. |
@@ -305,5 +314,6 @@ Always prefer **stopping and asking** over silently working around.
 - [ ] No agent committed, stashed, pushed or touched the lock; no file outside the declared services and `{GOAL_DIR}` was staged; I wrote no code.
 - [ ] Every alarm ended my turn on a question; no fix touching a contract row, an invariant or `measure.sh` was proposed as `go`.
 - [ ] Finalization ran every gate once per service with its receipt and token; a High/Critical security finding never became a signal; the commit named the impacted paths, never `-A`; the goal directory was archived under `goals/done/` in the docs commit; the branch security review ran before the push with a minted token.
+- [ ] Under `delegated`: every decision was written to `STATE.md` when taken; every amendment passed `kairos-amendment.sh check` against the original lock and was ruled on by the evaluator; no row marked alarm was decided by me.
 - [ ] `push_mode` was honoured; nothing auto-merged; teardown printed only under `epic_shared`, never run; no token total was claimed.
 - [ ] Output, commit messages and run files are in English.

@@ -964,6 +964,68 @@ chk "a small spec is not oversized" "$(sh "$DOC" oversized "$K" | grep -c OVERSI
 awk 'BEGIN{for(i=0;i<60000;i++)printf "x"; print ""}' >> "$K/api/spec.md"
 chk "one 60 KB line is         " "$(sh "$DOC" oversized "$K" | grep -c 'OVERSIZED api/spec.md')" "1"
 
+# ================================================================ 18. delegated autonomy
+printf '\n\033[1m18. Delegated runs — parked work survives, and the finish line does not move\033[0m\n'
+
+PARK="$ROOT/scripts/kairos-park.sh"
+Q="$BASE/park"; mk_workspace "$Q"; mkdir -p "$Q/src"
+printf 'one\ntwo\nthree\n' > "$Q/src/a"; echo gone > "$Q/src/del"; echo '*.log' > "$Q/.gitignore"
+git -C "$Q" add -A; git -C "$Q" commit -qm base
+chk "nothing pending            → refused" "$(sh "$PARK" save "$Q" g1 | cut -c1-8)" "REFUSED:"
+printf 'one\nTWO\nthree\n' > "$Q/src/a"; rm -f "${Q:?}/src/del"; mkdir -p "$Q/new dir"; echo n > "$Q/new dir/é file"
+echo staged > "$Q/src/st"; git -C "$Q" add src/st; echo '*.tmp' >> "$Q/.gitignore"
+echo l > "$Q/x.log"; echo t > "$Q/y.tmp"
+BEFORE=$(git -C "$Q" status --porcelain --untracked-files=all | cut -c4- | sort)
+OUT=$(sh "$PARK" save "$Q" g1 stalled)
+chk "a dirty tree is parked     " "$(printf '%s\n' "$OUT" | head -n1 | cut -c1-10)" "PARKED: g1"
+chk "…tracked files are back    " "$(sed -n 2p "$Q/src/a")/$(cat "$Q/src/del")" "two/gone"
+chk "…untracked ones are gone   " "$({ [ -e "$Q/new dir" ] || [ -e "$Q/src/st" ]; } && echo there || echo gone)" "gone"
+chk "…ignored ones were not touched" "$(cat "$Q/x.log")/$(cat "$Q/y.tmp")" "l/t"
+chk "…one un-ignored by the cleanup is named, not deleted" "$(printf '%s\n' "$OUT" | grep -c 'y.tmp')" "1"
+chk "…the stash was not used    " "$(git -C "$Q" stash list | wc -l | tr -d ' ')" "0"
+rm -f "${Q:?}/y.tmp"
+chk "list names it              " "$(sh "$PARK" list "$Q" | grep -c '^g1 .*stalled')" "1"
+echo dirty > "$Q/z"; chk "restore on a dirty tree    → refused" "$(sh "$PARK" restore "$Q" g1 | cut -c1-8)" "REFUSED:"; rm -f "${Q:?}/z"
+echo other > "$Q/src/b"; git -C "$Q" add -A; git -C "$Q" commit -qm "another goal"
+sh "$PARK" restore "$Q" g1 >/dev/null
+chk "restored on a moved branch, same paths" "$(git -C "$Q" status --porcelain --untracked-files=all | cut -c4- | sort)" "$BEFORE"
+chk "…same content              " "$(sed -n 2p "$Q/src/a")/$(cat "$Q/new dir/é file")" "TWO/n"
+chk "…and nothing staged        " "$(git -C "$Q" diff --cached --name-only | wc -l | tr -d ' ')" "0"
+sh "$PARK" save "$Q" g1 again >/dev/null
+printf 'one\nELSE\nthree\n' > "$Q/src/a"; git -C "$Q" commit -qam conflicting
+chk "a conflict                 → nothing changed, still parked" \
+  "$(sh "$PARK" restore "$Q" g1 | head -n1 | cut -c1-9)/$(git -C "$Q" status --porcelain | wc -l | tr -d ' ')/$(sh "$PARK" list "$Q" | grep -c '^g1 ')" "CONFLICT:/0/1"
+git init -q "$Q/nested"; echo x > "$Q/nested/f"
+git -C "$Q/nested" add -A; git -C "$Q/nested" -c user.name=t -c user.email=t@t commit -qm n
+chk "a nested repository        → refused, still there" "$(sh "$PARK" save "$Q" g2 | cut -c1-8)/$(cat "$Q/nested/f")" "REFUSED:/x"
+sh "$PARK" save "$Q" '../x' >/dev/null 2>&1; chk "a slug that is a path      → usage error" "$?" "64"
+
+AM="$ROOT/scripts/kairos-amendment.sh"
+Z="$BASE/amend"; mk_workspace "$Z"; mkdir -p "$Z/g0"
+cat > "$Z/g0/GOAL.md" <<'GOAL'
+# Goal
+- **status**: ready
+| id | assertion | verifier |
+|----|-----------|----------|
+| C1 | the list is sorted | probe: GET /a → 200 |
+| C2 | the tone is formal | judge: rubric — threshold: zero exceptions |
+| I1 | no flag | grep |
+GOAL
+printf 'check C1 x sh -c "curl a | grep b"\njudge C2 "zero exceptions"\ncheck I1 y absent f\n' > "$Z/g0/measure.sh"
+LOCKED=$(sh "$AM" lock "$Z/g0")
+AN=0   # a fresh copy per case: nothing to remove between two of them
+redo() { AN=$((AN+1)); GX="$Z/case-$AN"; cp -r "$Z/g0" "$GX"; printf '## A1 — C1\n' > "$GX/AMENDMENTS.md"; }
+am() { sh "$AM" check "$GX" $LOCKED 2>&1 | head -n1 | cut -c1-3; }
+redo; sed -i.bak 's#GET /a#GET /b | x#' "$GX/GOAL.md"; sed -i.bak 's/curl a/curl b/' "$GX/measure.sh"
+chk "a corrected verifier       → ok" "$(am)" "ok:"
+redo; : > "$GX/AMENDMENTS.md";                             chk "…not written down          → refused" "$(am)" "REF"
+redo; sed -i.bak 's/is sorted/exists/' "$GX/GOAL.md";      chk "a reworded assertion       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/zero exc/two exc/' "$GX/GOAL.md";      chk "a softened threshold       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/zero exc/two exc/' "$GX/measure.sh";   chk "…in measure.sh             → refused" "$(am)" "REF"
+redo; sed -i.bak '/^check I1/d' "$GX/measure.sh";          chk "a dropped invariant row    → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^check C1/judge C1/' "$GX/measure.sh"; chk "a check turned into a judge → refused" "$(am)" "REF"
+redo; printf '## A1\n## A2\n## A3\n' > "$GX/AMENDMENTS.md"; chk "a third amendment          → refused" "$(am)" "REF"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

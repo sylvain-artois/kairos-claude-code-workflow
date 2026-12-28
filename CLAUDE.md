@@ -10,7 +10,7 @@ This file is **tracked**, so it ships with the repository and every contributor'
 
 - `skills/` — the shipped commands, one directory per command, each holding a `SKILL.md`. Since 1.4.0 this replaces the old flat `commands/*.md` layout; `/kairos:<name>` is unchanged for users. **Edit these** — they are the canonical, distributed version. There is no `notes/` directory any more (removed 2026-09-17).
 - `agents/` — `kairos-implement` and `kairos-close`, the per-story subagents `implement-epic` and `implement-wave` delegate to; `kairos-generator` and `kairos-evaluator`, the per-round subagents of `pursue-goal`.
-- `scripts/` — POSIX `sh` backing the gates: scope collection (`kairos-diff.sh`), gate receipts (`kairos-gate-receipt.sh`), tree kind, verdict reuse, reference sizing, security level (`kairos-security.sh`), documentation checks (`kairos-docs.sh`). Must parse under bash 3.2 (macOS).
+- `scripts/` — POSIX `sh` backing the gates: scope collection (`kairos-diff.sh`), gate receipts (`kairos-gate-receipt.sh`), tree kind, verdict reuse, reference sizing, security level (`kairos-security.sh`), documentation checks (`kairos-docs.sh`), delegated runs (`kairos-park.sh`, `kairos-amendment.sh`). Must parse under bash 3.2 (macOS).
 - `scripts/tests/run-tests.sh` — the test suite for those scripts and for the blocks injected into the skills. **It must stay green**; it spends no tokens and hits no network.
 - `hooks/hooks.json` — the receipt hooks. Observation is the default; only `--set-mode enforce` makes an ungated code commit fail, and a push is never refused.
 - `docs/` — the human-facing references: `quickstart.md`, `concepts.md`, `goals.md`, `spec-format.md`, `service-docs.md`, `security-levels.md`, `review-contract.md`, `gate-receipts.md`, `dependencies.md`, `permissions.md`, `github-issue-tracking.md`, `tips-and-tricks.md`, `need-help.md` (the public backlog — keep it in step with the piloting branch, scrubbed of host names), plus filled-in examples under `docs/examples/`.
@@ -35,7 +35,7 @@ The branch has **no common ancestor with `main`**, so it cannot be merged by acc
 
 There is **one** execution model, parameterized. Every command resolves against `spec.md` at runtime; there is no `.kairos/`, no cache, no second config file. Two specs coexist (`docs/spec-format.md` is the contract):
 
-- **Root spec** (`./spec.md`) — workspace facts: `git_host`, `default_branch`, `push_mode`, `project_management_dir`, `worktree_mode`, `worktree_prefix`, optional `issue_tracker`/`issue_repo` (absent = `none`), optional `pm_derive_command`, and the `## Services` table. Missing → every command stops and tells the user to run `/kairos:init`.
+- **Root spec** (`./spec.md`) — workspace facts: `git_host`, `default_branch`, `push_mode`, `project_management_dir`, `worktree_mode`, `worktree_prefix`, optional `issue_tracker`/`issue_repo` (absent = `none`), optional `pm_derive_command`, optional `autonomy` (`supervised` | `delegated`, goal flow only), and the `## Services` table. Missing → every command stops and tells the user to run `/kairos:init`.
 - **Per-service spec** (`./{service-path}/spec.md`) — `language`, `test_command`, `worktree_test_command`, `review_command`, `security_review`, `security_level`, `docs_command`, `suggest_test_plan`, and a `## Documentation` index of the service's pages (`docs/service-docs.md`; specs without the index keep the older inline sections). Optional per service, recommended.
 
 `worktree_mode` is the field that used to be two incompatible command sets:
