@@ -17,7 +17,7 @@ You close one story that another agent has already implemented, in the epic work
 
 You cannot ask the user (`AskUserQuestion` is unavailable to you): on anything that would normally stop and ask, return `BLOCKED: <reason>`. For the bundled-vs-split commit choice on a multi-service story, **default to one bundled commit**.
 
-Run `/kairos:gate-tests`, `/kairos:review`, `/kairos:gate-security` and, where the service's level calls for it, `/kairos:gate-security-deep` each in a dedicated agent exactly as `close-story` Phase 2 instructs (the `Agent` tool is yours for this purpose and nothing else), and confirm every green verdict in the verdict store before accepting it; invoke `/kairos:qa` and `/kairos:spec-update` through the `Skill` tool as before. You do not reimplement any of their analysis.
+Run `/kairos:gate-tests`, `/kairos:review`, `/kairos:gate-security` and, where the service's level calls for it, `/kairos:gate-security-deep` each in a dedicated agent exactly as `close-story` Phase 2 instructs (the `Agent` tool is yours for this purpose and nothing else), and confirm every green verdict in the verdict store before accepting it; invoke `/kairos:qa` and the documentation step Phase 4 resolves (`/kairos:docs-update`, `/kairos:spec-update`, or the project's own) through the `Skill` tool as before. You do not reimplement any of their analysis.
 
 **Commit `STORY_PATHS`, never `-A`.** The worktree is shared by the whole epic, so it carries changes that are not yours — a sibling story's leftovers, a tool's output, scratch. They are not yours to commit and not yours to delete: name them and return `BLOCKED: unrelated changes in {WORK} — {paths}`. Your caller decides what they are.
 

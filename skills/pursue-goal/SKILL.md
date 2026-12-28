@@ -253,7 +253,7 @@ The evaluator gets at most **one pass per green yardstick**: after its FAIL, the
 
 1. **Gates per impacted service**, each once, **each in a dedicated agent** — never in your own context — and each green verdict confirmed in the verdict store before its receipt (F32; the commands are in `references/finalize.md`): tests (`/kairos:gate-tests … --story goal-{slug}`, `--worktree-id {slug}` under `epic_shared`), review (`kairos-diff.sh` token → `/kairos:review` or the service's `review_command` → receipt `kairos-agent`), security at the level `kairos-security.sh` resolves (`/kairos:gate-security`, plus `/kairos:gate-security-deep` from `elevated` → receipt; **High/Critical is an alarm at every level**). A red test or a Critical/High review finding is a signal for one extra round when a round remains.
 2. **Source commit** — `git add` of the impacted paths and `{GOAL_DIR}`, never `-A`; hold `SRC_SHA`.
-3. **Specs and close** — `/kairos:spec-update {service} --from {WORK} --story goal-{slug} --since {SRC_SHA}` per impacted service; `status: achieved` in `GOAL.md`, `run_status: achieved` in `STATE.md`; **archive**: `git -C {WORK} mv {GOAL_DIR} {pm}/goals/done/{slug}`; `pm_derive_command` when the spec declares one; the docs commit.
+3. **Documentation and close** — each impacted service's `docs_command`, as `kairos-docs.sh resolve` names it (default `/kairos:docs-update`), then `kairos-docs.sh check`; `status: achieved` in `GOAL.md`, `run_status: achieved` in `STATE.md`; **archive**: `git -C {WORK} mv {GOAL_DIR} {pm}/goals/done/{slug}`; `pm_derive_command` when the spec declares one; the docs commit.
 4. **Branch security review (stage 2)** — the whole branch, `kairos-diff.sh {WORK} --branch origin/HEAD --names` for the token, the built-in `security-review` skill delegated to a `general-purpose` agent, receipt `--mechanism native-skill`. No hook will remind you: this step is the only place it happens.
 5. **Push** per `push_mode`, the PR/MR command printed with the contract table, the teardown line under `epic_shared` only.
 
@@ -266,6 +266,7 @@ The evaluator gets at most **one pass per green yardstick**: after its FAIL, the
   Contract:   {m}/{m} PASS   Invariants: {j}/{j}   Judge: {k}/{k}
   Rounds:     {r} ({refine ×a, pivot ×b})   Evaluations: {e}   Peak context: {largest peak-ctx | not reported}
   Gates:      tests {…} · review {n crit / n high / n med / n low} · security {clean | n | skipped} · branch review {clean | n | skipped}
+  Docs:       {per service: updated | unchanged | skipped}
   Commit:     {sha} {subject}   Branch: {branch} {pushed | push pending}   PR/MR: {created | printed | n/a}
   Run files:  {pm}/goals/done/{slug}/ — RUN.md, STATE.md, MEASURE-0..{r}.txt, EVAL-1..{e}.md
 ```

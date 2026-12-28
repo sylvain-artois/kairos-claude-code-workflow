@@ -897,6 +897,73 @@ svc '- **security_review**: true
 '
 chk "unknown service level          → ERROR, not standard" "$(lvl api | cut -c1-6)" "ERROR:"
 
+# ================================================================ 17. service documentation
+printf '\n\033[1m17. Documentation pages — resolved, contained, and split without a loss\033[0m\n'
+
+DOC="$ROOT/scripts/kairos-docs.sh"
+K="$BASE/docs"; mk_workspace "$K"; mkdir -p "$K/api/docs/reference" "$K/pm"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| path | name |\n|---|---|\n| `api/` | api |\n' > "$K/spec.md"
+kspec() { printf -- '# api\n\n%s\n' "$1" > "$K/api/spec.md"; }
+mode() { sh "$DOC" resolve "$K" api/ 2>&1 | sed -n 's/^MODE: //p'; }
+kfield() { sh "$DOC" resolve "$K" api 2>&1 | sed -n "s/^$1: //p"; }
+
+kspec '## Overview';                              chk "no command, no index      → inline " "$(mode)" "inline"
+kspec '## Documentation';                         chk "no command, an index      → pages  " "$(mode)" "pages"
+kspec '- **docs_command**: skip';                 chk "skip                      → skip   " "$(mode)" "skip"
+kspec '- **docs_command**: /acme:docs --all';     chk "a slash command           → skill  " "$(mode)" "skill"
+kspec '- **docs_command**: pnpm docs:generate';   chk "a shell command           → command" "$(mode)" "command"
+kspec '- **docs_command**: /bin/sh gen.sh';       chk "an absolute executable    → command" "$(mode)" "command"
+chk "no spec                   → none   " "$(sh "$DOC" resolve "$K" ghost | head -n1)" "MODE: none"
+kspec '## Documentation';                         chk "docs_dir defaults under the service" "$(kfield DOCS-DIR)" "api/docs/reference"
+for bad in . ./ / .. ../x a/../../b /etc; do
+  kspec "- **docs_dir**: $bad"
+  chk "docs_dir $bad is refused" "$(sh "$DOC" resolve "$K" api 2>&1 | cut -c1-6)" "ERROR:"
+done
+
+kspec '## Documentation'; echo x > "$K/api/a.py"; git -C "$K" add -A; git -C "$K" commit -qm base
+echo p > "$K/api/docs/reference/crawl.md"; echo n > "$K/pm/n.md"
+chk "pages + pm                → check ok" "$(sh "$DOC" check "$K")" "ok"
+KLOG=$(logfile "$K")
+kk() { payload "git -C $K commit -m x" "$K" | sh "$RECEIPT" --verify >/dev/null 2>&1; field "$KLOG" classification; }
+chk "…and the commit is bookkeeping" "$(kk)" "bookkeeping"
+echo 'x=1' > "$K/api/docs/reference/evil.py"
+chk "code under docs_dir       → still code" "$(kk)" "code"
+rm "$K/api/docs/reference/evil.py"; echo y >> "$K/api/a.py"
+sh "$DOC" check "$K" >/dev/null 2>&1; chk "a docs step touching code → check fails" "$?" "1"
+git -C "$K" checkout -q -- api/a.py
+
+printf '# api\n\n## Documentation\n\n- [Crawl](docs/reference/crawl.md): reads\n- [Gone](docs/reference/gone.md): x\n' > "$K/api/spec.md"
+echo o > "$K/api/docs/reference/orphan.md"
+AU=$(sh "$DOC" audit "$K" api)
+chk "audit names a dead link   " "$(printf '%s\n' "$AU" | grep -c '^DEAD-LINK api/docs/reference/gone.md')" "1"
+chk "audit names an orphan page" "$(printf '%s\n' "$AU" | grep -c 'orphan.md  ORPHAN')" "1"
+chk "an indexed page is neither" "$(printf '%s\n' "$AU" | grep 'crawl.md' | grep -c ORPHAN)" "0"
+
+printf '# api\n\n## API\n\n| a | b |\n|---|---|\n| GET /x | list |\n| same | row |\n\n## Contracts\n\nWHEN a\nTHEN b\n| same | row |\n' > "$K/api/spec.md"
+rm -f "$K/api/docs/reference/"*.md; git -C "$K" add -A; git -C "$K" commit -qm inline
+printf '# api\n\n## Documentation\n\n- [X](docs/reference/x.md): x\n' > "$K/api/spec.md"
+printf '# X\n\n| a | b |\n|---|---|\n| GET /x | list |\n| same | row |\nWHEN a\n  THEN b\n' > "$K/api/docs/reference/x.md"
+LO=$(sh "$DOC" lost "$K" api HEAD); lrc=$?
+chk "a duplicate dropped by a split is found" "$lrc/$(printf '%s\n' "$LO" | sed -n 2p)" "1/  | same | row |"
+printf '| same | row |\n' >> "$K/api/docs/reference/x.md"
+chk "every line moved          → ok" "$(sh "$DOC" lost "$K" api HEAD | cut -c1-3)" "ok:"
+
+# Multi-repo: the root spec sits in a plain directory, each service is a repository.
+MR="$BASE/multi"; mkdir -p "$MR"; mk_workspace "$MR/api" --not-kairos
+printf -- '- **project_name**: m\n\n## Services\n\n| name | path |\n|---|---|\n| api | api |\n' > "$MR/spec.md"
+printf '# api\n- **security_review**: true\n- **security_level**: elevated\n\n## Documentation\n' > "$MR/api/spec.md"
+git -C "$MR/api" add -A; git -C "$MR/api" commit -qm s
+chk "multi-repo: resolve       " "$(sh "$DOC" resolve "$MR" api 2>&1 | head -n1)" "MODE: pages"
+chk "multi-repo: security level" "$(sh "$SEC" level "$MR" api 2>&1)/$(sh "$SEC" lowered "$MR" api HEAD 2>&1)" "elevated/ok"
+mkdir -p "$MR/api/docs/reference"; echo p > "$MR/api/docs/reference/p.md"
+chk "multi-repo: check, docs   " "$(sh "$DOC" check "$MR" 2>&1)" "ok"
+echo c > "$MR/api/c.py"
+chk "multi-repo: check, code   " "$(sh "$DOC" check "$MR" 2>&1 | sed -n 2p)" "  api/c.py"
+
+chk "a small spec is not oversized" "$(sh "$DOC" oversized "$K" | grep -c OVERSIZED)" "0"
+awk 'BEGIN{for(i=0;i<60000;i++)printf "x"; print ""}' >> "$K/api/spec.md"
+chk "one 60 KB line is         " "$(sh "$DOC" oversized "$K" | grep -c 'OVERSIZED api/spec.md')" "1"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

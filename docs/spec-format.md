@@ -120,7 +120,7 @@ Two soft budgets, both about the same thing: how much reading the workflow order
 
 | Field | Required | Type | Default | Notes |
 |---|---|---|---|---|
-| `spec_line_budget` | no | int | `180` | Soft line budget for one `{service}/spec.md`. `/kairos:spec {service} compact` aims to get under it without dropping facts. One command offers compaction when a spec passes **×3** of it (540 by default), and which one depends on `worktree_mode`: `epic_shared` → `/kairos:worktree` Phase 1d, the last moment before a worktree freezes the oversized spec into the tree the agents will read; anything else → `/kairos:create-prd` Phase 3.6, on the default branch, at the moment a body of work opens. **Mutually exclusive** — no project is asked twice, and none is never asked |
+| `spec_line_budget` | no | int | `180` | Soft line budget for one `{service}/spec.md` that keeps its documentation inline. Past **×3** of it, in lines or in bytes at 100 bytes a line, one command offers `/kairos:spec {service} split`: `/kairos:worktree` Phase 1d under `epic_shared`, the last moment before a worktree freezes the oversized spec into the tree the agents will read; `/kairos:create-prd` Phase 3.6 otherwise. Never blocking |
 | `story_reference_budget` | no | int | `20000` | Size in **bytes** above which an entry in a story's `## Existing References` needs an anchor and a pasted excerpt rather than a bare path. `/kairos:create-story` Phase 3.5 measures each story with `scripts/kairos-refs.sh`, writes a `**Reading budget**` line into it, and stop-and-asks on anything left bare — "the whole file is genuinely needed, because …" is an accepted answer |
 
 Raise them rather than living with the alert: a project whose specs are honestly large, or whose stories honestly need whole files, should say so once in the spec instead of dismissing the same prompt every run. Lower them to tighten the workflow's appetite for context.
@@ -266,6 +266,9 @@ These are the fields Kairos commands actively read. All except `name` and `path`
 | `security_review` | optional | bool | Default `false`. When `true`, `/kairos:close-story` runs `/kairos:gate-security` — Anthropic's analysis prompt aimed at the Kairos scope — on the pending changes (after the code-review gate, before commit) and keeps the findings that land in this service's path. A **High** finding blocks the commit — `High` is that skill's top severity, it has no Critical — while Medium/Low are listed for acknowledgement. Reserve for sensitive services (auth, payments, PII) — the review is slow |
 | `security_level` | optional | enum | `standard` (default) \| `elevated` \| `hardened`. Only read when `security_review: true`. Higher levels add a second reader that looks for what the first one excludes, and change what stops a run. A goal may raise it, never lower it. See [security-levels.md](security-levels.md) |
 | `security_command` | optional | string | The project's own scanner (dependency audit, secret scan, static analysis), run from `elevated` up. Exit 0 = clean; a tool that cannot run blocks the gate. Placeholders `{worktree}` and `{worktree_id}`. Kairos ships none |
+| `docs_command` | optional | string | What updates the service's documentation after each source commit: a slash command, a shell command, or `skip`. Unset → `/kairos:docs-update` when the spec has a `## Documentation` section, else the inline sections of §4.2. See [service-docs.md](service-docs.md) |
+| `docs_dir` | optional | path | Where the pages live, relative to the workspace root. Default `{path}/docs/reference`. Never the root |
+| `docs_page_budget` | optional | int | Bytes above which a page should be split. Default `20000` |
 | `worktree_seed_files` | optional | list | Gitignored runtime files (e.g. `.env`) that a fresh worktree does **not** carry — `git worktree add` only materializes committed content. Listed paths are copied from the main clone into the worktree by `/kairos:worktree`, at creation and on every re-join. Paths relative to workspace root. Used only when `worktree_mode != off` |
 | `worktree_test_command` | optional | string | Replaces `test_command` when the gate runs **inside an `epic_shared` worktree**. The plain `test_command` often attaches to a long-running prod container (e.g. `docker exec api …`), which tests the *original* checkout, not the worktree — so `/kairos:gate-tests` refuses such a command (`BLOCKED`) in **any linked worktree**, whatever `worktree_mode` declares; it asks git, not the spec. This command must instead run against the worktree's files in an **isolated** container that never clobbers prod images/containers and never clashes on ports. Tokens: `{worktree}`, `{worktree_id}`. Defaults to `test_command` |
 
@@ -290,7 +293,19 @@ These are the fields Kairos commands actively read. All except `name` and `path`
 > ```
 > Match the command you actually declared, not this example. An unattended run cannot answer a prompt, and every gate it blocks reads as a failure. The rest of the list is in [permissions.md](permissions.md).
 
-### 4.2 Observable-behavior sections
+### 4.2 Documentation: an index, or inline sections
+
+**Since 3.0 the documentation of a service lives in pages**, and `spec.md` keeps an index of them:
+
+```markdown
+## Documentation
+
+- [Crawl](docs/reference/crawl.md): read outcomes, robots rules, queues, retry policy
+```
+
+Links are relative to the spec. The presence of this section is what selects the pages form. Fields, format and how to replace it: [service-docs.md](service-docs.md).
+
+**The older form** keeps everything inside `spec.md`, in the sections below. It still works, unchanged, for a spec that has no `## Documentation` section. `/kairos:spec {service} split` moves one to the other.
 
 The remaining sections describe what the service *does*, not how it's implemented. **All optional** — include only the sections that apply.
 
@@ -308,7 +323,7 @@ Recommended sections, all optional:
 - **File Outputs** — files or volumes written.
 - **LLM Prompts** — prompts the service ships (file, model, input, output).
 
-Each section is table-driven: dense, scannable, no prose where a table fits. See [examples/spec-service-python.md](examples/spec-service-python.md) and [examples/spec-service-node.md](examples/spec-service-node.md) for filled-in examples.
+Each section is table-driven: dense, scannable, no prose where a table fits. See [examples/spec-service-python.md](examples/spec-service-python.md) for a filled-in example.
 
 ### 4.3 Header convention
 
@@ -322,7 +337,7 @@ Every per-service spec opens with:
 **Last updated**: STORY-{NNN} ({YYYY-MM-DD})
 ```
 
-`/kairos:close-story` updates the `Last updated` line automatically when it modifies the spec. Because those per-story appends accumulate, run **`/kairos:spec {service}`** occasionally to compact a spec back under its line budget — or to backfill one from the service's code when it's still empty. `/kairos:spec` sets `Last updated: /kairos:spec {backfill|compact} ({YYYY-MM-DD})`.
+The `Last updated` line belongs to the inline form, where `/kairos:spec-update` maintains it. A spec with an index does not carry it: git holds that fact already, and the line is a conflict between any two parallel branches.
 
 ---
 
@@ -332,6 +347,7 @@ Every per-service spec opens with:
 |---|---|---|
 | [examples/spec-root-monorepo.md](examples/spec-root-monorepo.md) | Root spec, mono-repo | One repository declaring services in `compose.yml` |
 | [examples/spec-root-multirepo.md](examples/spec-root-multirepo.md) | Root spec, multi-repo | Multiple repos cloned under a shared parent directory |
-| [examples/spec-service-python.md](examples/spec-service-python.md) | Per-service spec | FastAPI / Python service |
-| [examples/spec-service-node.md](examples/spec-service-node.md) | Per-service spec | Next.js / TypeScript service |
+| [examples/spec-service-python.md](examples/spec-service-python.md) | Per-service spec | FastAPI / Python service, older inline form |
+| [examples/spec-service-node.md](examples/spec-service-node.md) | Per-service spec | Next.js / TypeScript service, documentation in pages |
+| [examples/docs-page-example.md](examples/docs-page-example.md) | Documentation page | One domain of that service |
 

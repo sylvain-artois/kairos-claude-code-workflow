@@ -45,9 +45,26 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
 
 **Never `-A`**: a path outside `IMPACTED` and `{GOAL_DIR}` was caught in Phase 1b, and `.playwright-mcp/` is never staged. Hold the sha as `SRC_SHA`. A branch security review is now owed before the push — step 3.4 does it, and no hook will remind you.
 
-## 3.3 — Specs, close, archive, docs commit
+## 3.3 — Documentation, close, archive, docs commit
 
-1. `/kairos:spec-update {service} --from {WORK} --story goal-{slug} --since {SRC_SHA}` for each impacted service (its `Last updated` header reads `goal-{slug}`). ≥ 2 services → in parallel, one message.
+1. **Documentation**, per impacted service. Ask how it is documented, then run that ([service-docs.md](../../../docs/service-docs.md)):
+   ```bash
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" resolve {WORK} {service.path}
+   ```
+   | `MODE` | Run |
+   |---|---|
+   | `pages` | `/kairos:docs-update {service} --from {WORK} --unit goal-{slug} --since {SRC_SHA}` |
+   | `inline` | `/kairos:spec-update {service} --from {WORK} --story goal-{slug} --since {SRC_SHA}` |
+   | `skill` | `{COMMAND} {service} --from {WORK} --unit goal-{slug} --since {SRC_SHA}` |
+   | `command` | from `{WORK}`: `export KAIROS_WORK={WORK} KAIROS_SERVICE={service} KAIROS_SERVICE_PATH={service.path} KAIROS_DOCS_DIR={DOCS-DIR} KAIROS_SINCE={SRC_SHA} KAIROS_UNIT=goal-{slug} KAIROS_UNIT_FILE={GOAL_DIR}/GOAL.md` on its own line, then `{COMMAND}` as declared |
+   | `none`, `skip` | nothing; say so in the summary |
+
+   ≥ 2 services → in parallel, one message. Then trust the disk, not the reply:
+   ```bash
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" check {WORK}                              # OUTSIDE → alarm, naming the paths
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" lowered {WORK} {service.path} HEAD    # LOWERED → alarm
+   ```
+   An `ERROR` or a non-zero exit → alarm. The source commit stays: the goal is achieved, its documentation is what is owed.
 2. `status: achieved` in `GOAL.md` (the lock has done its job), `run_status: achieved` in `STATE.md`.
 3. **Archive the goal** — the directory moves whole, run files included, so `goals/` lists only what is open:
    ```bash
@@ -57,7 +74,7 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
 4. `pm_derive_command`, when the spec declares one: run it from `{WORK}` now, so whatever it regenerates lands in the same commit as the archival — the [same rule `close-story` follows](../../../docs/spec-format.md).
 5. The docs commit:
    ```bash
-   git -C {WORK} add -- {every impacted service spec.md} {pm}/goals {derived paths} && git -C {WORK} commit -m "docs({slug}): update service specs, close and archive goal"
+   git -C {WORK} add -- {every impacted service spec.md} {every DOCS-DIR that changed} {pm}/goals {derived paths} && git -C {WORK} commit -m "docs({slug}): update service documentation, close and archive goal"
    ```
 
 ## 3.4 — Branch security review (stage 2), before the push

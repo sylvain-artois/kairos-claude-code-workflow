@@ -129,7 +129,7 @@ Store the result as `EPIC_SLUG`.
 For each service in the story's `Impacted Services` table:
 1. Cross-reference the name against the **services table in root `spec.md`**. If a named service is not declared there, **stop**: "STORY-{NNN} touches `<name>`, not declared in spec.md — re-run /kairos:init to register it." Do not invent a path.
 2. Resolve its `path` from the services table.
-3. Read `{path}/spec.md` if it exists; extract `test_command`, `lint_command`, language/framework, endpoints, DB tables, events, and behavioral contracts. (You will *not* run `test_command` here — you note it so your implementation matches existing test patterns and `/kairos:close-story` can use it later.)
+3. Read `{path}/spec.md` if it exists; extract `test_command`, `lint_command`, language/framework, endpoints, DB tables, events, and behavioral contracts. When it carries a `## Documentation` index, those live in the pages it lists: read the ones whose description matches the story, not all of them. (You will *not* run `test_command` here — you note it so your implementation matches existing test patterns and `/kairos:close-story` can use it later.)
 
 #### 1.5 Scan service code
 

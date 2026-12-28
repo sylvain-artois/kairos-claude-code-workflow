@@ -156,10 +156,10 @@ _branch_review_state() { # <tree> <state dir> <short tip>
 }
 
 _range_has_code() {      # <tree> <from> → true when from..HEAD touches a non-bookkeeping path
-  _rc_pm=$(_pm_dir "$1")
+  _rc_pm=$(_pm_dir "$1"); _rc_docs=$(_docs_dirs "$1")
   while IFS= read -r _rc_p; do
     [ -n "$_rc_p" ] || continue
-    _is_bk_path "$_rc_p" "$_rc_pm" || return 0
+    _is_bk_path "$_rc_p" "$_rc_pm" "$_rc_docs" || return 0
   done <<EOF
 $(git -C "$1" diff --name-only --no-renames "$2" HEAD 2>/dev/null)
 EOF
@@ -410,30 +410,29 @@ _commit_subject() {      # <command> → the subject, or empty
 # can phrase its way past.
 #
 # Deliberately narrow — only what close-story itself writes after its code commit: the
-# project-management directory, and `spec.md` at the root or in any service directory.
+# project-management directory, `spec.md` at the root or in any service directory, and the
+# Markdown pages under a service's docs_dir.
 # One source file in the set and the whole commit is code again.
-_pm_dir() {              # <tree> → the project-management directory
-  _pd=$(_spec_field "$1" project_management_dir) || _pd=""
-  printf '%s' "${_pd:-project-management}"
-}
-
-_is_bk_path() {          # <path> <pm dir>
+_is_bk_path() {          # <path> <pm dir> <docs dirs>
   case "$1" in
     "$2"/*)             return 0 ;;   # stories, PRDs, goals, the done archive, ROADMAP.md
     spec.md|*/spec.md)  return 0 ;;   # the root spec and every service spec
+    *.md) _under_any "$1" "$3" && return 0 ;;   # a documentation page, and only Markdown:
+                                      # docs_dir is a field an agent can edit, so it must
+                                      # never be a way to carry code past the gates
   esac
   return 1
 }
 
 _is_bookkeeping() {      # <tree> → true when EVERY pending path is close-story bookkeeping
-  _bk_pm=$(_pm_dir "$1")
+  _bk_pm=$(_pm_dir "$1"); _bk_docs=$(_docs_dirs "$1")
   _bk_n=0
   # Fed by a heredoc, not a pipe: a `while` in a pipeline runs in a subshell, where
   # `return 1` returns from nothing at all.
   while IFS= read -r _bk_p; do
     [ -n "$_bk_p" ] || continue
     _bk_n=$((_bk_n + 1))
-    _is_bk_path "$_bk_p" "$_bk_pm" || return 1
+    _is_bk_path "$_bk_p" "$_bk_pm" "$_bk_docs" || return 1
   done <<EOF
 $(_changed_paths "$1")
 EOF

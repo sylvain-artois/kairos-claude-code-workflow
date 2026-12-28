@@ -11,7 +11,7 @@ A **workspace** is where you run Kairos (your repo root, or the parent folder of
 | Spec | Where | Holds |
 |---|---|---|
 | **Root** | `./spec.md` | Services + paths, VCS host, default branch, push mode, worktree mode, PM directory. Required. |
-| **Per-service** | `./{service}/spec.md` | Language, `test_command`, `review_command`, opt-in flags, and observable behavior (endpoints, events, DB tables…). Optional but recommended. |
+| **Per-service** | `./{service}/spec.md` | Language, `test_command`, `review_command`, opt-in flags, and an index of the service's documentation pages ([service-docs.md](service-docs.md)). Optional but recommended. |
 
 There is no other config — no `.kairos/`, no cache. If it isn't in `spec.md`, Kairos doesn't know it. Full reference: [spec-format.md](spec-format.md). (Kairos keeps one piece of *runtime* state, the [gate receipts](gate-receipts.md), and keeps it outside your repository.)
 
@@ -64,5 +64,5 @@ Kairos has two workflows over the same `spec.md`. The **story flow** (sections 3
 Run `/kairos:init` from the workspace root — it detects services, test/lint commands, VCS, branch, and whether a `CHANGELOG.md` exists, then writes `spec.md` with conservative defaults. It is **idempotent** and **never modifies your existing files** (only the specs it creates).
 
 - **Already have per-service docs that describe behavior?** They map onto the per-service schema ([spec-format.md §4.2](spec-format.md)); `/kairos:init` prepends the identity-and-commands block non-destructively.
-- **Docs in another format** (READMEs, ADRs, OpenAPI)? Leave them; create a `{service}/spec.md` alongside. Kairos only reads `spec.md`.
+- **Docs in another format** (READMEs, ADRs, OpenAPI)? Leave them; create a `{service}/spec.md` alongside and point its `## Documentation` index at them. If a tool already generates them, name it in `docs_command`.
 - **Non-standard layout** (services in `turbo.json`, a `Procfile`, Bazel; or repos scattered)? `/kairos:init` asks you for the service list, and you keep `spec.md` at a stable location every command can find.

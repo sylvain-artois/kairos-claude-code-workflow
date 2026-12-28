@@ -29,6 +29,13 @@ _esc() {
 # Repo top-level of a directory, or empty.
 _toplevel() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
 
+# The workspace a caller named: its repository's root, or — multi-repo layouts, where the
+# root spec sits in a plain directory above the repositories — that directory itself.
+_workspace() {
+  _ws=$(_toplevel "$1") && [ -n "$_ws" ] && { printf '%s' "$_ws"; return 0; }
+  [ -n "$1" ] && [ -f "$1/spec.md" ] && ( cd "$1" && pwd -P )
+}
+
 # Is this a Kairos workspace? A root spec.md carrying the root-spec signature.
 _is_kairos_tree() {
   [ -f "$1/spec.md" ] || return 1
@@ -82,6 +89,39 @@ _security_opted_in() {   # _security_opted_in <tree>
     [ "$(_service_field "$1" "$_so_p" security_review)" = "true" ] && return 0
   done <<EOF
 $(_services "$1")
+EOF
+  return 1
+}
+
+_pm_dir() {              # <tree> → the project-management directory
+  _pd=$(_spec_field "$1" project_management_dir) || _pd=""
+  _pd=$(_norm_path "$_pd")
+  printf '%s' "${_pd:-project-management}"
+}
+
+# Where one service's documentation pages live: its docs_dir, or docs/reference under its
+# path. Empty when the declared value is the repository root or leaves it — a docs_dir of
+# "." would turn every Markdown file into documentation, and exempt it from the gates.
+_docs_dir() {            # _docs_dir <tree> <service path>
+  _dd_p=$(_norm_path "$2")
+  _dd=$(_service_field "$1" "$2" docs_dir)
+  [ -n "$_dd" ] || _dd="${_dd_p:+$_dd_p/}docs/reference"
+  case "$_dd" in /*|..|../*|*/..|*/../*) return 0 ;; esac
+  _norm_path "$_dd"
+}
+
+_docs_dirs() {           # every declared service's docs dir, one per line
+  _services "$1" | while IFS='	' read -r _ds_n _ds_p; do
+    _ds_d=$(_docs_dir "$1" "$_ds_p"); [ -n "$_ds_d" ] && printf '%s\n' "$_ds_d"
+  done
+}
+
+_under_any() {           # <path> <newline-separated dirs>
+  while IFS= read -r _ua_d; do
+    [ -n "$_ua_d" ] || continue
+    case "$1" in "$_ua_d"/*) return 0 ;; esac
+  done <<EOF
+$2
 EOF
   return 1
 }

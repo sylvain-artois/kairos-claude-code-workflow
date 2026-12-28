@@ -103,7 +103,7 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 | I1 | {what must not change or appear} | grep | diff-scope | judge: {rubric} |
 
 ## Terrain (non-binding)
-{file:line the objective touches, routes, known causes — a starting point the agent must verify, never an instruction.}
+{file:line the objective touches, routes, the documentation page that describes the area, known causes — a starting point the agent must verify, never an instruction.}
 
 ## Preconditions
 {what must already hold: a merged branch, a free port, a seeded database — checked by the operator, not the run.}

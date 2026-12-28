@@ -46,15 +46,8 @@ MODE=$(grep -m1 -E '^\- \*\*worktree_mode\*\*:' ./spec.md 2>/dev/null | sed -E '
 if [ "$MODE" = "epic_shared" ]; then
   echo "worktree_mode: epic_shared — /kairos:worktree Phase 1d owns this check; nothing to do here"
 else
-  BUD=$(grep -m1 -E '^\- \*\*spec_line_budget\*\*:' ./spec.md 2>/dev/null | sed -E 's/.*: *//'); BUD=${BUD:-180}
-  ALERT=$((BUD * 3))
-  find . -mindepth 2 -maxdepth 3 -name spec.md -not -path './.git/*' -not -path './node_modules/*' 2>/dev/null \
-    | while read -r f; do
-        n=$(wc -l < "$f" 2>/dev/null || echo 0)
-        [ "$n" -gt "$ALERT" ] && printf 'OVERSIZED %s — %s lines (budget %s, x%s)\n' "${f#./}" "$n" "$BUD" "$((n / BUD))"
-        true
-      done
-  echo "worktree_mode: ${MODE} — budget ${BUD}/spec, alert above ${ALERT} — end of list"
+  echo "worktree_mode: ${MODE}"
+  sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" oversized . 2>/dev/null || echo "(none)"
 fi
 ```
 
@@ -196,7 +189,7 @@ Report one line — `✓ milestone {slug} created` / `✓ milestone {slug} alrea
 
 Skipped entirely — no probe, no output — when `worktree_mode` is `epic_shared`: there, `/kairos:worktree` Phase 1d owns this check, and it owns it for a reason no other command can meet (compaction has to land on `{spec.default_branch}` *before* `git worktree add`, or the oversized spec is frozen into the tree the agents will read).
 
-**Everywhere else, this is the place.** Kairos publishes a soft budget of `spec_line_budget` lines per `{service}/spec.md` (default 180) and ships `/kairos:spec {service} compact` to get back under it without losing facts. Every `/kairos:close-story` appends to a spec from its diff, so specs only ever grow — and a command you have to *remember* to run is a command nobody runs.
+**Everywhere else, this is the place.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([service-docs.md](../../docs/service-docs.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
 
 Why here and not in `close-story`, which is where the growth happens:
 
@@ -206,8 +199,8 @@ Why here and not in `close-story`, which is where the growth happens:
 
 After the PRD is written (so nothing interrupts the drafting), for each `OVERSIZED` line in the dynamic context above:
 
-> ⚠ `{path}` — {n} lines (budget {b}, ×{k}). Compact it before decomposing this PRD? [y/N]
->   → y: run `/kairos:spec {service} compact`, review the diff, commit it on `{spec.default_branch}`
+> ⚠ `{path}` — {n} lines, {size} KB. {Split it into pages | Compact it} before decomposing this PRD? [y/N]
+>   → y: run `/kairos:spec {service} {split | compact, as the line suggests}`, review the diff, commit it on `{spec.default_branch}`
 >   → N: continue, nothing is blocked
 
 **This is not a gate.** The PRD is already saved; a refusal ends the matter without comment, and no later command re-asks. If the session cannot ask — `-p`, or a subagent — **do not ask**: print the list and continue.

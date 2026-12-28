@@ -111,13 +111,13 @@ Turn it on by re-running `/kairos:init` — it asks once, and only when `gh` is 
 | [`/kairos:create-test-plan`](skills/create-test-plan/SKILL.md) | Generate a runnable QA test plan for a service |
 | [`/kairos:qa`](skills/qa/SKILL.md) | Execute a service's test plans, report pass/fail |
 | [`/kairos:review`](skills/review/SKILL.md) | Review a diff scope against the review contract — the default reviewer `close-story` calls |
-| [`/kairos:spec`](skills/spec/SKILL.md) | Maintain a service's `spec.md` — backfill from code, or compact it when it inflates |
+| [`/kairos:spec`](skills/spec/SKILL.md) | Maintain a service's documentation — split an inline spec into pages, backfill from code, or compact a page |
 | [`/kairos:sync-pm`](skills/sync-pm/SKILL.md) | Reconcile the GitHub issue mirror with the story files (opt-in; see below) |
 | [`/kairos:worktree`](skills/worktree/SKILL.md) | Create, join, or tear down a worktree — the entry point of every `epic_shared` run; `--goal` prepares a goal's tree and prints the line that starts its run |
 | [`/kairos:setup-worktree-isolation`](skills/setup-worktree-isolation/SKILL.md) | One-time Compose rewrite so worktree test runs never collide with prod (prereq for worktree mode) |
 | [`/kairos:release`](skills/release/SKILL.md) | Analyze commits, write a release note, tag it, push |
 
-Behind `/kairos:close-story` sit three gates — `/kairos:gate-tests`, `/kairos:review` and `/kairos:gate-security` — each run in a dedicated agent aimed at an explicit work tree, each recording its green verdict on disk under the scope's digest so the caller can tell a verdict from a well-formed reply that never ran (`/kairos:spec-update` and `/kairos:qa` run as forked skills). `/kairos:implement-epic` and `/kairos:implement-wave` delegate every story to two agents, `kairos-implement` then `kairos-close`, so the orchestrator's context grows by summaries, not by code. `/kairos:pursue-goal` does the same with `kairos-generator` (one per round) and `kairos-evaluator` (one per green yardstick).
+Behind `/kairos:close-story` sit three gates — `/kairos:gate-tests`, `/kairos:review` and `/kairos:gate-security` — each run in a dedicated agent aimed at an explicit work tree, each recording its green verdict on disk under the scope's digest so the caller can tell a verdict from a well-formed reply that never ran (`/kairos:docs-update`, `/kairos:spec-update` and `/kairos:qa` run as forked skills; `/kairos:gate-security-deep` joins the gates from `security_level: elevated`). `/kairos:implement-epic` and `/kairos:implement-wave` delegate every story to two agents, `kairos-implement` then `kairos-close`, so the orchestrator's context grows by summaries, not by code. `/kairos:pursue-goal` does the same with `kairos-generator` (one per round) and `kairos-evaluator` (one per green yardstick).
 
 Commands are interactive — they ask before doing anything irreversible. You rarely need the docs below; they're here when you want the *why*.
 
@@ -153,6 +153,8 @@ Kairos's niche: **existing projects, a pre-human QA layer, and staying small.** 
 - [docs/tips-and-tricks.md](docs/tips-and-tricks.md) — how many stories to give an epic, keeping what agents read small, and calling a skill without its slash command.
 - [docs/need-help.md](docs/need-help.md) — the open backlog: what we measured that does not work as we want, and where you can help.
 - [docs/spec-format.md](docs/spec-format.md) — the `spec.md` reference.
+- [docs/service-docs.md](docs/service-docs.md) — where your services' documentation goes after each delivery, and how to replace the default.
+- [docs/security-levels.md](docs/security-levels.md) — how far the security gate looks, and what stops a run.
 - [docs/dependencies.md](docs/dependencies.md) — the dependency graph: what PRDs and stories declare, and what a third-party planner can derive from it.
 - [docs/review-contract.md](docs/review-contract.md) — pluggable code review (the default `/kairos:review`, your slash command, or a script).
 - [docs/permissions.md](docs/permissions.md) — the three things your project must allow before an epic can run unattended: the test command, the derive callback, the browser.

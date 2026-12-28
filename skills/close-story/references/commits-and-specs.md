@@ -48,11 +48,22 @@ protect.
 
 ---
 
-## Phase 4 — Update per-service `spec.md` from the diff
+## Phase 4 — Update each service's documentation from the diff
 
-Since C2, this phase is `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN}
---since {SRC_SHA}` — its own forked skill, one call per service in `IMPACTED` that has a
-`{path}/spec.md`. Procedure lives in that file now, not here.
+`kairos-docs.sh resolve {WORK} {service.path}` says how the service is documented ([service-docs.md](../../../docs/service-docs.md)):
+
+| `MODE` | Run |
+|---|---|
+| `pages` | `/kairos:docs-update {service} --from {WORK} --unit STORY-{NNN} --since {SRC_SHA}` |
+| `inline` | `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN} --since {SRC_SHA}` |
+| `skill` | `{COMMAND} {service} --from {WORK} --unit STORY-{NNN} --since {SRC_SHA}` |
+| `command` | from `{WORK}`: `export KAIROS_WORK={WORK} KAIROS_SERVICE={service} KAIROS_SERVICE_PATH={service.path} KAIROS_DOCS_DIR={DOCS-DIR} KAIROS_SINCE={SRC_SHA} KAIROS_UNIT=STORY-{NNN} KAIROS_UNIT_FILE={STORY_FILE}` on its own line, then `{COMMAND}` as declared |
+| `none`, `skip` | nothing; say so in the summary |
+
+Then `kairos-docs.sh check {WORK}`, which reads the disk: `OUTSIDE` means the step wrote something that is not documentation. Stop and ask. What follows was measured on `spec-update` and holds for every mode.
+
+The default updaters are forked skills, one call per service that has a `{path}/spec.md`. Their
+procedure lives in their own files.
 
 `--since` carries the sha Phase 3 just wrote, and it is not decoration. `spec-update` scopes
 itself from a diff; Phase 3 runs **before** Phase 4, so by the time the fork starts, `git diff`

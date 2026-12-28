@@ -233,7 +233,7 @@ For each field in your detection result:
 Apply the same logic for each per-service `spec.md`:
 
 - If `{service}/spec.md` does not exist → it will be created from the stub (Phase 8).
-- If it exists → diff only the **Identity & Commands** block (`name`, `path`, `language`, `framework`, `test_command`, `lint_command`, `review_command`, `suggest_test_plan`, `security_review`). **Never touch the observable-behavior sections** (API, Endpoints, Events, DB Tables, Env Vars, Behavioral Contracts, etc.) — those are human-curated.
+- If it exists → diff only the **Identity & Commands** block (`name`, `path`, `language`, `framework`, `test_command`, `lint_command`, `review_command`, `suggest_test_plan`, `security_review`). **Never touch the observable-behavior sections** (API, Endpoints, Events, DB Tables, Env Vars, Behavioral Contracts, etc.) nor a `## Documentation` index — those are human-curated.
 
 ### Phase 8 — Write artifacts
 
@@ -253,9 +253,15 @@ Worktree default for the first run: `worktree_mode: off` (omit `worktree_prefix`
 
 Follow §4. Only emit:
 
-1. Header: `# {service-name} — Spec` + one-line purpose stub (`> <TODO: one-sentence purpose>`) + `**Last updated**: /kairos:init ({YYYY-MM-DD})`.
+1. Header: `# {service-name} — Spec` + one-line purpose stub (`> <TODO: one-sentence purpose>`).
 2. **Identity & Commands** block with all detected fields. Leave undetected ones as `<TODO: ...>` rather than omitting them, so the user sees the gaps.
-3. Section stubs for optional observable-behavior sections as HTML comments: `<!-- TODO: fill if applicable: API / Endpoints -->`, one per recommended section listed in `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` §4.2. Do not invent table rows.
+3. An empty documentation index, which is what turns the default `docs_command` on (`${CLAUDE_PLUGIN_ROOT}/docs/service-docs.md`):
+   ```markdown
+   ## Documentation
+
+   <!-- One line per page, kept by /kairos:docs-update. Start it from the code with /kairos:spec {service} backfill. -->
+   ```
+   Write no `docs_command` and no `docs_dir`: absent means the default. If the project already generates its documentation, ask once for the command and write that instead.
 
 **If a per-service `spec.md` already exists**, apply the user-confirmed Identity & Commands changes via a targeted edit and leave the rest of the file untouched.
 

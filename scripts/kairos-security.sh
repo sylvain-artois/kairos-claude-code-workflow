@@ -34,8 +34,8 @@ combine() {
 }
 
 ACTION=${1:-}; TREE=${2:-}; SVC=${3-}; EXTRA=${4:-}
-WORK=$(_toplevel "$TREE") || WORK=""
-[ -n "$WORK" ] || err "not a git work tree: $TREE"
+WORK=$(_workspace "$TREE") || WORK=""
+[ -n "$WORK" ] || err "neither a git work tree nor a Kairos workspace: $TREE"
 P=$(_norm_path "$SVC")
 DIR="$WORK${P:+/$P}"
 
@@ -59,9 +59,9 @@ case "$ACTION" in
     printf '%s\n' "$LEVEL" ;;
   lowered)
     [ -n "$EXTRA" ] || err "lowered needs a ref"
-    git -C "$WORK" rev-parse --verify -q "$EXTRA^{commit}" >/dev/null 2>&1 || err "ref '$EXTRA' does not resolve"
+    git -C "$DIR" rev-parse --verify -q "$EXTRA^{commit}" >/dev/null 2>&1 || err "ref '$EXTRA' does not resolve"
     TMP=$(mktemp -d) || err "mktemp failed"
-    git -C "$WORK" show "$EXTRA:${P:+$P/}spec.md" > "$TMP/spec.md" 2>/dev/null || : > "$TMP/spec.md"
+    git -C "$DIR" show "$EXTRA:./spec.md" > "$TMP/spec.md" 2>/dev/null || : > "$TMP/spec.md"
     WAS=$(combine "$(_spec_field "$TMP" security_review | first_word)" "$(_spec_field "$TMP" security_level | first_word)")
     rm -rf "$TMP"
     [ "$(rank "$WAS")" != x ] || err "security_level '$WAS' at $EXTRA is not a level"

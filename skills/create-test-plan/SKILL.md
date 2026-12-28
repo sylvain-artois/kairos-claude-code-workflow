@@ -67,7 +67,7 @@ Expected: `/kairos:create-test-plan <service> "<prompt>" [--full] [--force]`
    ```
    Stop.
 2. Resolve `<service-path>` from the services table.
-3. Read `{service-path}/spec.md`. If absent, print: `"No spec.md at {service-path}/ — run /kairos:init to generate a stub, then fill in the observable-behavior sections this plan needs to reference."` Stop.
+3. Read `{service-path}/spec.md`, and the pages its `## Documentation` index lists for the area under test. If absent, print: `"No spec.md at {service-path}/ — run /kairos:init to generate a stub, then fill in the observable-behavior sections this plan needs to reference."` Stop.
 4. Extract from the per-service spec, for use in the generated phases:
    - **Identity & commands**: `test_command`, `lint_command`, `review_command` (informational — for Phase N "Tests unitaires + logs" if applicable).
    - **Endpoints**: HTTP routes, methods, expected status codes.

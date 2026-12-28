@@ -215,8 +215,9 @@ What to look for:
 - `security:skipped` — legitimate and recorded. Nobody opted in, or the diff was empty. A
   skip that is written down is not a gap.
 - `"classification":"bookkeeping"` — the commit carries only the files `close-story` writes
-  *after* its code commit: the project-management directory, and `spec.md`. Those are
-  derived **from** the code commit (Phase 4 rewrites each service spec from its diff, Phase 5
+  *after* its code commit: the project-management directory, `spec.md`, and the Markdown
+  pages under a service's `docs_dir` (Markdown only: any other file there is code). Those are
+  derived **from** the code commit (Phase 4 updates each service's documentation from its diff, Phase 5
   archives the story and moves its ROADMAP row), so they did not exist when the gates ran and
   no receipt can cover them. Expected to show `"receipts":[]`, and the one commit a refusing
   build will let through without one.

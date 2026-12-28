@@ -86,15 +86,7 @@ out=$(git worktree list 2>/dev/null | tail -n +2); echo "${out:-(none)}"
 
 ### Service specs that have outgrown their budget (see Phase 1d)
 ```!
-BUD=$(grep -m1 -E '^\- \*\*spec_line_budget\*\*:' ./spec.md 2>/dev/null | sed -E 's/.*: *//'); BUD=${BUD:-180}
-ALERT=$((BUD * 3))
-find . -mindepth 2 -maxdepth 3 -name spec.md -not -path './.git/*' -not -path './node_modules/*' 2>/dev/null \
-  | while read -r f; do
-      n=$(wc -l < "$f" 2>/dev/null || echo 0)
-      [ "$n" -gt "$ALERT" ] && printf 'OVERSIZED %s — %s lines (budget %s, x%s)\n' "${f#./}" "$n" "$BUD" "$((n / BUD))"
-      true
-    done
-echo "budget ${BUD}/spec, alert above ${ALERT} — end of list"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" oversized . 2>/dev/null || echo "(none)"
 ```
 
 ### project-management cleanliness (hard gate — see Phase 1)
@@ -173,7 +165,7 @@ Any `MISSING` → **stop**, list them, and print the fix: `git add {pm}/goals/{g
 
 Also warn — never block — when a goal's `measure.sh` names a `localhost:` port outside a `${…:-…}` default: `grep -nE 'localhost:[0-9]+' … | grep -v ':-'`. Such a goal measures the main clone's stack from any tree; Phase 5 says so next to the launch line.
 
-**(d) Service specs that outgrew their budget — offer compaction, block nothing.** Kairos publishes a soft budget of `spec_line_budget` lines per `{service}/spec.md` (default 180) and ships `/kairos:spec {service} compact` to get back under it without losing facts. Every `/kairos:close-story` appends to a spec from its diff, so specs only ever grow — and a command you have to *remember* to run is a command nobody runs.
+**(d) Service specs that outgrew their budget — offer compaction, block nothing.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([service-docs.md](../../docs/service-docs.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
 
 **Under `epic_shared`, this is the only place in the workflow that mentions it.** Here and nowhere else, for three reasons, the first decisive:
 
@@ -183,8 +175,8 @@ Also warn — never block — when a goal's `measure.sh` names a `localhost:` po
 
 For each `OVERSIZED` line in the dynamic context above:
 
-> ⚠ `{path}` — {n} lines (budget {b}, ×{k}). Compact before starting the epic? [y/N]
->   → y: run `/kairos:spec {service} compact`, review the diff, commit it on `{spec.default_branch}`, then re-run this command
+> ⚠ `{path}` — {n} lines, {size} KB. {Split it into pages | Compact it} before starting the epic? [y/N]
+>   → y: run `/kairos:spec {service} {split | compact, as the line suggests}`, review the diff, commit it on `{spec.default_branch}`, then re-run this command
 >   → N: continue, nothing is blocked
 
 **This is not a gate.** A refusal continues without comment, and no story, branch or tree depends on the answer. If the session cannot ask — `-p`, or a subagent — **do not ask**: print the list, note that compaction was not offered, and continue.
