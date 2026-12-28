@@ -145,7 +145,7 @@ Hold its sha as `SRC_SHA` — Phase 4 needs it. → [`references/commits-and-spe
 
 **Targets come from the commit, not from `IMPACTED`**: services in `IMPACTED` with a `{path}/spec.md` **and** a file under `{path}` in `git -C {WORK} show --name-only --format= {SRC_SHA}`. One with no file there is skipped, not an error. **Zero targets while the commit touched files → say so, naming the unmatched paths**; a note, not a gate ([why](references/commits-and-specs.md)).
 
-Each → `kairos-docs.sh resolve {WORK} {path}`, then what its `MODE` names ([table](references/commits-and-specs.md)): `pages` → `/kairos:docs-update {service} --from {WORK} --unit STORY-{NNN} --since {SRC_SHA}`; `inline` → `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN} --since {SRC_SHA}`; else the project's own `docs_command`. **≥ 2 → in parallel.** Then `kairos-docs.sh check {WORK}`: `OUTSIDE` → **stop and ask**.
+Each → `kairos-docs.sh resolve {WORK} {path}`, then what its `MODE` names ([table](references/commits-and-specs.md)): `pages` → `/kairos:docs-update {service} --from {WORK} --unit STORY-{NNN} --since {SRC_SHA}`; `inline` → `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN} --since {SRC_SHA}`; else the project's own `docs_command`. `kairos-docs.sh begin {WORK}` first; **≥ 2 → in parallel**; then `kairos-docs.sh check {WORK}`: `OUTSIDE` → **stop and ask**.
 
 > **`--since` is not optional** — Phase 3 committed, so a fork finding its own scope reports a false `SKIP`. `ERROR` → **stop and ask**.
 

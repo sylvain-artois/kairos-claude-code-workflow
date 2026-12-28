@@ -2,7 +2,8 @@
 # kairos-docs.sh — where a service's documentation lives, and whether it is in order.
 #
 #   kairos-docs.sh resolve   <tree> <service path>         how this service is documented
-#   kairos-docs.sh check     <tree>                        did a docs step write only docs?
+#   kairos-docs.sh begin     <tree>                        note what is pending before a docs step
+#   kairos-docs.sh check     <tree>                        did that step write only docs?
 #   kairos-docs.sh audit     <tree> <service path>         page sizes, dead links, orphan pages
 #   kairos-docs.sh lost      <tree> <service path> <ref>   lines of the spec at <ref> found nowhere now
 #   kairos-docs.sh oversized <tree>                        specs past three times their budget
@@ -41,6 +42,18 @@ pending() {
   done
 }
 
+pending_sums() {
+  pending | while IFS= read -r _f; do
+    if [ -f "$WORK/$_f" ]; then printf '%s %s\n' "$(git hash-object --no-filters -- "$WORK/$_f")" "$_f"
+    else printf 'deleted %s\n' "$_f"; fi
+  done
+}
+before_file() {          # in the git directory of the workspace, or of its first service
+  _bf=$WORK
+  [ -n "$(_toplevel "$_bf")" ] || _bf="$WORK/$(_services "$WORK" | head -n1 | cut -f2)"
+  _bd=$(_state_dir "$_bf"); mkdir -p "$_bd" 2>/dev/null; printf '%s/docs-before' "$_bd"
+}
+
 case "$ACTION" in
 
 # MODE is one of:
@@ -74,19 +87,23 @@ resolve)
   printf 'MODE: %s\nCOMMAND: %s\nDOCS-DIR: %s\nSPEC: %s\nPAGE-BUDGET: %s\n' "$M" "${CMD:-(default)}" "$D" "$SPEC" "$B"
   ;;
 
-# Every pending path must be documentation or project management. Run after the docs step,
-# when the source commit is made and the tree held nothing else.
+# What was pending before the step is not the step's doing: a file left dirty by someone else,
+# a note of the run. Path and content, so that a step editing such a file is still seen.
+begin)
+  pending_sums > "$(before_file)" && printf 'ok\n' ;;
+
+# Every path the step touched must be documentation or project management.
 check)
   PM=$(_pm_dir "$WORK"); BAD=""
   DIRS=$(_docs_dirs "$WORK")
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    case "$f" in "$PM"/*|spec.md|*/spec.md) continue ;; esac
+    case "$f" in "$PM"/*|spec.md|*/spec.md|.playwright-mcp/*) continue ;; esac
     _under_any "$f" "$DIRS" && continue
     BAD="$BAD
   $f"
   done <<EOF
-$(pending)
+$(touch "$(before_file)"; pending_sums | grep -vxF -f "$(before_file)" | cut -d' ' -f2-)
 EOF
   if [ -n "$BAD" ]; then printf 'OUTSIDE: the docs step touched paths that are not documentation:%s\n' "$BAD"; exit 1; fi
   printf 'ok\n' ;;
@@ -150,5 +167,5 @@ oversized)
   done
   printf 'budget %s lines/spec, alert above %s lines or %s KB — end of list\n' "$BUD" "$AL" "$((AB / 1024))" ;;
 
-*) _die "usage — kairos-docs.sh resolve|check|audit|lost|oversized <tree> [<service path>] [<ref>]" ;;
+*) _die "usage — kairos-docs.sh resolve|begin|check|audit|lost|oversized <tree> [<service path>] [<ref>]" ;;
 esac

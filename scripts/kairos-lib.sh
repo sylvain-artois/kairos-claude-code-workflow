@@ -80,13 +80,15 @@ _service_field() {       # _service_field <tree> <service path> <field>
   _spec_field "$1${_vf_p:+/$_vf_p}" "$3"
 }
 
+_is_true() { case "$1" in [Tt][Rr][Uu][Ee]|[Tt][Rr][Uu][Ee][[:space:]]*) return 0 ;; esac; return 1; }
+
 # Does any declared service opt in to the security review? The root spec counts too: a
 # single-service workspace has one file for both.
 _security_opted_in() {   # _security_opted_in <tree>
-  [ "$(_spec_field "$1" security_review)" = "true" ] && return 0
+  _is_true "$(_spec_field "$1" security_review)" && return 0
   while IFS='	' read -r _so_n _so_p; do
     [ -n "$_so_n" ] || continue
-    [ "$(_service_field "$1" "$_so_p" security_review)" = "true" ] && return 0
+    _is_true "$(_service_field "$1" "$_so_p" security_review)" && return 0
   done <<EOF
 $(_services "$1")
 EOF
@@ -102,17 +104,22 @@ _pm_dir() {              # <tree> → the project-management directory
 # Where one service's documentation pages live: its docs_dir, or docs/reference under its
 # path. Empty when the declared value is the repository root or leaves it — a docs_dir of
 # "." would turn every Markdown file into documentation, and exempt it from the gates.
-_docs_dir() {            # _docs_dir <tree> <service path>
+_docs_dir() {            # _docs_dir <tree> <service path> [<ref>]
   _dd_p=$(_norm_path "$2")
-  _dd=$(_service_field "$1" "$2" docs_dir)
+  if [ -n "${3:-}" ]; then
+    _dd=$(git -C "$1" show "$3:${_dd_p:+$_dd_p/}spec.md" 2>/dev/null \
+          | sed -n 's/^- \*\*docs_dir\*\*:[[:space:]]*//p' | head -n1 | tr -d '\r`' | sed 's/[[:space:]]*$//')
+  else _dd=$(_service_field "$1" "$2" docs_dir); fi
   [ -n "$_dd" ] || _dd="${_dd_p:+$_dd_p/}docs/reference"
   case "$_dd" in /*|..|../*|*/..|*/../*) return 0 ;; esac
   _norm_path "$_dd"
 }
 
-_docs_dirs() {           # every declared service's docs dir, one per line
+# Every declared service's docs dir, one per line. The gates pass a <ref>: docs_dir decides
+# what is exempt, so a commit must not be able to move it and profit from it at once.
+_docs_dirs() {           # _docs_dirs <tree> [<ref>]
   _services "$1" | while IFS='	' read -r _ds_n _ds_p; do
-    _ds_d=$(_docs_dir "$1" "$_ds_p"); [ -n "$_ds_d" ] && printf '%s\n' "$_ds_d"
+    _ds_d=$(_docs_dir "$1" "$_ds_p" "${2:-}"); [ -n "$_ds_d" ] && printf '%s\n' "$_ds_d"
   done
 }
 
@@ -149,8 +156,8 @@ _state_dir() {
 
 _changed_paths() {
   {
-    git -C "$1" diff HEAD --name-only --no-renames 2>/dev/null
-    git -C "$1" ls-files --others --exclude-standard 2>/dev/null
+    git -C "$1" -c core.quotePath=false diff HEAD --name-only --no-renames 2>/dev/null
+    git -C "$1" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null
   } | LC_ALL=C sort -u | grep -v '^$'
 }
 

@@ -10,8 +10,8 @@
 # docs/security-levels.md.
 #
 # lowered compares the service spec on disk with the one at <ref>. spec.md is inside the
-# tree and agents edit it, so a run could weaken its own gate; the caller treats LOWERED as
-# an alarm.
+# tree and agents edit it, so a run could weaken its own gate: a lower level, another
+# security_command, a review switched off. The caller treats LOWERED as an alarm.
 #
 # Exit 0 with a word on stdout; exit 1 with an `ERROR:` line when a value is not a level. An
 # unknown level never falls back to a weaker one.
@@ -29,8 +29,11 @@ first_word() { sed -e 's/[[:space:]].*//'; }
 
 # <security_review> <security_level> → the service's level
 combine() {
-  if [ "$1" != "true" ]; then printf off
-  else printf '%s' "${2:-standard}"; fi
+  case "$1" in
+    ''|'<TODO'*|[Ff][Aa][Ll][Ss][Ee]) printf off ;;
+    [Tt][Rr][Uu][Ee]) printf '%s' "${2:-standard}" ;;
+    *) printf 'security_review=%s' "$1" ;;      # no rank: an ERROR, never a silent off
+  esac
 }
 
 ACTION=${1:-}; TREE=${2:-}; SVC=${3-}; EXTRA=${4:-}
@@ -41,7 +44,7 @@ DIR="$WORK${P:+/$P}"
 
 REVIEW=$(_spec_field "$DIR" security_review | first_word)
 LEVEL=$(combine "$REVIEW" "$(_spec_field "$DIR" security_level | first_word)")
-[ "$(rank "$LEVEL")" != x ] || err "security_level '$LEVEL' in ${P:+$P/}spec.md is not standard, elevated or hardened"
+[ "$(rank "$LEVEL")" != x ] || err "'$LEVEL' in ${P:+$P/}spec.md: security_review takes true or false, security_level takes standard, elevated or hardened"
 
 case "$ACTION" in
   level)
@@ -63,9 +66,15 @@ case "$ACTION" in
     TMP=$(mktemp -d) || err "mktemp failed"
     git -C "$DIR" show "$EXTRA:./spec.md" > "$TMP/spec.md" 2>/dev/null || : > "$TMP/spec.md"
     WAS=$(combine "$(_spec_field "$TMP" security_review | first_word)" "$(_spec_field "$TMP" security_level | first_word)")
-    rm -rf "$TMP"
+    CMD_WAS=$(_spec_field "$TMP" security_command); CMD=$(_spec_field "$DIR" security_command)
+    REV_WAS=$(_spec_field "$TMP" review_command);   REV=$(_spec_field "$DIR" review_command)
+    rm -rf "${TMP:?}"
     [ "$(rank "$WAS")" != x ] || err "security_level '$WAS' at $EXTRA is not a level"
     if [ "$(rank "$LEVEL")" -lt "$(rank "$WAS")" ]; then printf 'LOWERED: %s -> %s\n' "$WAS" "$LEVEL"
+    elif [ -n "$CMD_WAS" ] && [ "$CMD" != "$CMD_WAS" ]; then
+      printf 'LOWERED: security_command changed: %s -> %s\n' "$CMD_WAS" "${CMD:-(none)}"
+    elif [ "$REV" = skip ] && [ "$REV_WAS" != skip ]; then
+      printf 'LOWERED: review_command is now skip\n'
     else printf 'ok\n'; fi ;;
   *) err "usage — kairos-security.sh level|lowered <tree> <service path> [<GOAL.md>|<ref>]" ;;
 esac

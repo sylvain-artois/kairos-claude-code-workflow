@@ -140,7 +140,7 @@ sh {GOAL_DIR}/measure.sh | tee {GOAL_DIR}/MEASURE-0.txt
 ```
 A `rc=127` or `no such path` line is a broken row, not a red one → **stop and ask** (the row is the user's). On a fresh run every `C*` row should be FAIL and every `I*` PASS; a green `C*` is worth one sentence — it measures nothing — but does not stop the run.
 
-`STATE.md` absent → write it (this is a fresh run); present with `run_status: pursuing | budget-limited | stalled` → this is a **resume**: keep it, note its last round, refresh `autonomy:` and the brief from this invocation, and the round counter restarts at 1 with the whole budget. `RUN.md` absent → write its header. Both live in `{GOAL_DIR}`:
+`STATE.md` absent → write it (this is a fresh run); present with `run_status: pursuing | budget-limited | stalled` → this is a **resume**: keep it, note its last round, compare the hashes you just took with its `lock:` (equal → keep `lock_origin:`; different → someone changed the contract between runs, which is the user's right: say so in the run plan, and set both `lock:` and `lock_origin:` to the new pair), refresh `autonomy:` and the brief from this invocation, and the round counter restarts at 1 with the whole budget. `RUN.md` absent → write its header. Both live in `{GOAL_DIR}`:
 
 ```markdown
 ---
@@ -148,6 +148,7 @@ run_status: pursuing          # pursuing | achieved | unmet | budget-limited | s
 round: 0
 score: {SCORE line from MEASURE-0.txt}
 lock: {GOAL.md hash} {measure.sh hash}
+lock_origin: {the same pair; only an amendment makes the two differ}
 autonomy: {effective autonomy}
 started: {date}
 ---
@@ -218,6 +219,7 @@ On return, in this order, without spawning anything:
 5. **Log** a `RUN.md` row: `| {r} | generator | {LOT} | {score} | {inv} | {judge} | {refine|pivot} | {calls} | {peak-ctx} | {wall} | {SUMMARY, ≤ 12 words} |`. `calls` is the report's `CALLS` figure — or `cut` when you stopped the round from outside. `peak-ctx` is the `Agent` result's token figure when it reports one (it tracks the agent's largest context, which is what a lot is meant to keep small), else `n/a`.
 6. **Decide.**
    - `BLOCKED` → alarm (reason verbatim).
+   - A correction list from the panel still has items no round has taken → the next round takes them, green yardstick or not (Phase 2).
    - `C*` all PASS and `I*` all PASS → **Phase 2**.
    - Otherwise, red rows remain: the PASS count has failed to exceed its previous best for `stall` consecutive rounds → **stalled** (alarm); `r = rounds` → **budget-limited**; under `delegated`, `references/autonomy.md` first for both; else the next round, with the next lot.
 
@@ -266,9 +268,9 @@ Then:
 
 - **List empty** → **Phase 3**.
 - **List not empty, budget left** → write the gate findings, verbatim with their file and line, to `{GOAL_DIR}/GATES-{r}.md`, and go back to 1a. The list is one correction, in as many lots as its size needs (two or three items each, one service at a time), with `EVAL-{n}.md` and `GATES-{r}.md` named in the prompt. No panel between those lots.
-- **Budget out** → a blocking gate finding is an alarm; evaluator rows alone are **budget-limited**, and say the yardstick was green but the judge was not.
+- **Budget out** → a review Critical/High, or a security finding the table stops without its round, is an alarm; what the table lists goes to the summary; evaluator rows alone are **budget-limited**, and say the yardstick was green but the judge was not.
 
-**The next panel** runs when the measure is all-PASS again and the list was worked through. The evaluator always runs. A gate runs only where the scope moved, which the verdict store tells you; the review gets `--recheck` for a service whose own review had put a Critical or High on the list (its verdict key ends in `-recheck`). **A gate finding that survives its correction → alarm**: each gate is asked twice at most.
+**The next panel** runs when the measure is all-PASS again and the list was worked through. The evaluator always runs. A gate runs only where the scope moved, which the verdict store tells you; the review gets `--recheck` for a service whose own review had put a Critical or High on the list (its verdict key ends in `-recheck`). **A review Critical/High, or a security finding the table stops, still there after its correction → alarm**, and so is a new one of that weight from the same gate. A Medium or Low the table lists after its round goes to the summary and stops nothing. A pass caused only by a moved scope is not a retry (`finalize.md` § 3.1).
 
 The evaluator gets at most **one pass per green yardstick**: after its FAIL, the next pass happens only after a generator round. Never re-run it hoping for a kinder verdict — and never launch a round it, or a gate, did not call for (rule 6).
 

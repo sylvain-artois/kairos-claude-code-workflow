@@ -10,7 +10,7 @@ The operator has gone to bed. **You decide what can be undone, and you write dow
 |---|---|---|
 | Rounds out, score still rising | budget-limited | up to **3 more rounds**, once per goal |
 | Stall | alarm | one round told to **change approach** (`MODE: pivot`); no new best → stop the goal (§ Stopping a goal) |
-| A verifier measures the wrong thing | alarm | an **amendment** (below), two per goal at most |
+| A verifier measures the wrong thing | alarm | an **amendment** (below), two rows per goal at most |
 | A doubt about the product, and the choice is easy to undo | question | the most reversible option, logged |
 | A security finding the level stops, with a clear fix | alarm | one round told exactly that, then the gates again; still there → **alarm** |
 | The same without a clear fix | alarm | **alarm** |
@@ -45,18 +45,18 @@ An amendment corrects **how a row is measured**, never **what the row asks**. Th
 2. **Edit** the row in `measure.sh` (its command, or the helper it calls) and, when it is stale, the *verifier* column of that row in `GOAL.md`. Nothing else: not the assertion, not an invariant's text, not a judge rubric, not another row. These two files and `AMENDMENTS.md` are the only additions to rule 9's list of files you may write.
 3. **Record** it in `{GOAL_DIR}/AMENDMENTS.md`:
    ```markdown
-   ## A1 — C3 (round {r}, {date})
+   ## A1 — C3 (round {r}, {date})          ← the heading names the row; the script checks it
    Before: `{the old command}`
    After:  `{the new command}`
    Why it was wrong: {one or two lines}
    Proof: {the command run and its output, showing the old verifier wrong and the new one right}
    ```
-4. **Check**, against the hashes held since Preflight:
+4. **Check**, always against `lock_origin:` from `STATE.md`, never against an amended version — two small steps must not add up to a new requirement:
    ```bash
-   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-amendment.sh" check {GOAL_DIR} {LOCK: GOAL.md hash} {LOCK: measure.sh hash}
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-amendment.sh" check {GOAL_DIR} {lock_origin: GOAL.md hash} {lock_origin: measure.sh hash}
    ```
-   `REFUSED` → put both files back from their blobs (`git -C {WORK} cat-file blob {hash} > {file}`) and raise the alarm: what you wanted to change is the user's.
-5. **Relock.** `kairos-amendment.sh lock {GOAL_DIR}`; hold the pair as `LOCK` for rule 3, write it to `STATE.md`'s `lock:`, and **keep the first pair** as `lock_origin:`. A second amendment is still checked against `lock_origin`, so that two small steps cannot add up to a new requirement.
+   `REFUSED` → put both files back as they were before this attempt, from the **current** `lock:` pair (`git -C {WORK} cat-file blob {hash} > {file}`), which keeps an earlier valid amendment, and raise the alarm: what you wanted to change is the user's.
+5. **Relock.** `kairos-amendment.sh lock {GOAL_DIR}`; hold the pair as `LOCK` for rule 3, write it to `STATE.md`'s `lock:`. Leave `lock_origin:` alone.
 6. **Measure again**, the whole yardstick. A score that rose because of an amendment is not progress: it does not reset the stall count and does not open extra rounds.
 
 The evaluator rules on every amendment (its prompt names the file). A FAIL there is an **alarm**, never another amendment.

@@ -38,7 +38,7 @@ A receipt therefore always speaks of the final scope. Never write one from memor
   ```
   `ERROR` from either → alarm. Services at `off` are out of this gate; all of them `off` → record `--skipped "no service opted in"`. Else, in parallel, one dedicated agent each: `/kairos:gate-security {WORK} {service.path, or omit for the whole tree}` with `goal-{slug}` named as the story in the agent's brief; from `elevated`, `/kairos:gate-security-deep {service.path} --from {WORK} --level {level} --lens families --story goal-{slug}`; under `hardened`, the same again with `--lens attacker`. The added passes confirm under the keys `security-{level}-families` and `security-{level}-attacker`; `BLOCKED` from either → alarm. Then apply the table of [security-levels.md](../../../docs/security-levels.md) to all their findings together: **any High or Critical → alarm** (never a signal, never a commit); what the level sends to a correction round → a **signal** when a round remains (`GATES-{r}.md`, once per run, then these passes again); under `autonomy: delegated`, a High or Critical whose fix is clear gets that one round too ([autonomy.md](autonomy.md)); what it still stops after that, or with no round left → alarm; the rest → listed, continue; `SCOPE-ERROR`, no token, or a clean report the store does not confirm → the gate did not run → alarm. Receipt: `--gate security --mechanism kairos-agent --scope-token {from the report} --tree {WORK} --story goal-{slug} --services "{opted-in}"`.
 
-Never write a `passed` receipt without a token, never on an unconfirmed green, never stand in for a gate that did not run ([why](../../../docs/review-contract.md)). Every gate is asked once, plus once after a correction round. A red test sends the run back to a round, then through the panel for what moved.
+Never write a `passed` receipt without a token, never on an unconfirmed green, never stand in for a gate that did not run ([why](../../../docs/review-contract.md)). **A gate's budget is one correction.** A gate may put stopping findings on the list once per run; if it still has any after that correction, the same ones or new ones → alarm. A pass that runs only because the scope moved — an evaluator FAIL, a red test — is not a retry and is not counted: the rounds budget bounds it. A red test sends the run back to a round, then through the panel for what moved.
 
 ## 3.2 — Source commit
 
@@ -66,7 +66,7 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
    | `command` | from `{WORK}`: `export KAIROS_WORK={WORK} KAIROS_SERVICE={service} KAIROS_SERVICE_PATH={service.path} KAIROS_DOCS_DIR={DOCS-DIR} KAIROS_SINCE={SRC_SHA} KAIROS_UNIT=goal-{slug} KAIROS_UNIT_FILE={GOAL_DIR}/GOAL.md` on its own line, then `{COMMAND}` as declared |
    | `none`, `skip` | nothing; say so in the summary |
 
-   ≥ 2 services → in parallel, one message. Then trust the disk, not the reply:
+   Before the first of them, once: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" begin {WORK}` (what is pending now is not their doing). ≥ 2 services → in parallel, one message. Then trust the disk, not the reply:
    ```bash
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" check {WORK}                              # OUTSIDE → alarm, naming the paths
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" lowered {WORK} {service.path} HEAD    # LOWERED → alarm

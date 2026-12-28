@@ -895,6 +895,32 @@ chk "raised in the run              → ok" "$(low)" "ok"
 svc '- **security_review**: true
 - **security_level**: paranoid
 '
+svc '- **security_review**: True
+- **security_level**: hardened
+'
+chk "True, capitalized              → counts" "$(lvl api)" "hardened"
+svc '- **security_review**: yes
+'
+chk "security_review: yes           → ERROR, never off" "$(lvl api | cut -c1-6)" "ERROR:"
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: ./scan.sh
+'
+git -C "$V" add -A; git -C "$V" commit -qm scan
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: true
+'
+chk "security_command swapped       → LOWERED" "$(low | cut -c1-8)" "LOWERED:"
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: ./scan.sh
+- **review_command**: skip
+'
+chk "review switched to skip        → LOWERED" "$(low | cut -c1-8)" "LOWERED:"
+svc '- **security_review**: true
+- **security_level**: paranoid
+'
 chk "unknown service level          → ERROR, not standard" "$(lvl api | cut -c1-6)" "ERROR:"
 
 # ================================================================ 17. service documentation
@@ -960,6 +986,19 @@ chk "multi-repo: check, docs   " "$(sh "$DOC" check "$MR" 2>&1)" "ok"
 echo c > "$MR/api/c.py"
 chk "multi-repo: check, code   " "$(sh "$DOC" check "$MR" 2>&1 | sed -n 2p)" "  api/c.py"
 
+KD="$BASE/docs2"; mk_workspace "$KD"; mkdir -p "$KD/api/docs/reference" "$KD/api/prompts" "$KD/pm"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| name | path |\n|---|---|\n| api | api |\n' > "$KD/spec.md"
+echo '# api' > "$KD/api/spec.md"; echo a > "$KD/api/a.py"; git -C "$KD" add -A; git -C "$KD" commit -qm base
+echo dirty >> "$KD/api/a.py"; mkdir -p "$KD/.playwright-mcp"; echo p > "$KD/.playwright-mcp/s.png"
+sh "$DOC" begin "$KD" >/dev/null; echo é > "$KD/api/docs/reference/café.md"
+chk "dirty before, browser stray, accented page → ok" "$(sh "$DOC" check "$KD")" "ok"
+echo again >> "$KD/api/a.py"; chk "…but the step editing that dirty file is seen" "$(sh "$DOC" check "$KD" | sed -n 2p)" "  api/a.py"
+git -C "$KD" checkout -q -- api/a.py; rm -rf "${KD:?}/.playwright-mcp"
+kd() { payload "git -C $KD commit -m x" "$KD" | sh "$RECEIPT" --verify >/dev/null 2>&1; field "$(logfile "$KD")" classification; }
+chk "an accented page is bookkeeping" "$(kd)" "bookkeeping"
+echo 'You are' > "$KD/api/prompts/system.md"; printf -- '- **docs_dir**: api/prompts\n' >> "$KD/api/spec.md"
+chk "docs_dir moved in the same commit → still code" "$(kd)" "code"
+
 chk "a small spec is not oversized" "$(sh "$DOC" oversized "$K" | grep -c OVERSIZED)" "0"
 awk 'BEGIN{for(i=0;i<60000;i++)printf "x"; print ""}' >> "$K/api/spec.md"
 chk "one 60 KB line is         " "$(sh "$DOC" oversized "$K" | grep -c 'OVERSIZED api/spec.md')" "1"
@@ -995,6 +1034,16 @@ sh "$PARK" save "$Q" g1 again >/dev/null
 printf 'one\nELSE\nthree\n' > "$Q/src/a"; git -C "$Q" commit -qam conflicting
 chk "a conflict                 → nothing changed, still parked" \
   "$(sh "$PARK" restore "$Q" g1 | head -n1 | cut -c1-9)/$(git -C "$Q" status --porcelain | wc -l | tr -d ' ')/$(sh "$PARK" list "$Q" | grep -c '^g1 ')" "CONFLICT:/0/1"
+W2="$BASE/park2"; mk_workspace "$W2"; echo v1 > "$W2/cfg"; echo v1 > "$W2/f"; git -C "$W2" add -A; git -C "$W2" commit -qm base
+git -C "$W2" update-index --assume-unchanged cfg; echo mine > "$W2/cfg"; echo x > "$W2/new"
+chk "edits hidden from git      → refused, intact" "$(sh "$PARK" save "$W2" g | cut -c1-8)/$(cat "$W2/cfg")" "REFUSED:/mine"
+git -C "$W2" update-index --no-assume-unchanged cfg; git -C "$W2" rm -q --cached cfg; echo cfg >> "$W2/.gitignore"
+chk "untracked then ignored     → refused, intact" "$(sh "$PARK" save "$W2" g | cut -c1-8)/$(cat "$W2/cfg")" "REFUSED:/mine"
+W3="$BASE/park3"; mk_workspace "$W3"; echo a > "$W3/a"; git -C "$W3" add -A; git -C "$W3" commit -qm base
+echo parked > "$W3/local.db"; sh "$PARK" save "$W3" g >/dev/null
+echo '*.db' > "$W3/.gitignore"; git -C "$W3" add -A; git -C "$W3" commit -qm ignore; echo live > "$W3/local.db"
+chk "restore over an ignored file → refused, intact" "$(sh "$PARK" restore "$W3" g | cut -c1-8)/$(cat "$W3/local.db")" "REFUSED:/live"
+
 git init -q "$Q/nested"; echo x > "$Q/nested/f"
 git -C "$Q/nested" add -A; git -C "$Q/nested" -c user.name=t -c user.email=t@t commit -qm n
 chk "a nested repository        → refused, still there" "$(sh "$PARK" save "$Q" g2 | cut -c1-8)/$(cat "$Q/nested/f")" "REFUSED:/x"
@@ -1009,14 +1058,31 @@ cat > "$Z/g0/GOAL.md" <<'GOAL'
 |----|-----------|----------|
 | C1 | the list is sorted | probe: GET /a → 200 |
 | C2 | the tone is formal | judge: rubric — threshold: zero exceptions |
+| C3 | accepts `csv|json` and rejects every other type | test: api |
+| C4 | the panel is judged | test: api -k judge_panel |
 | I1 | no flag | grep |
 GOAL
-printf 'check C1 x sh -c "curl a | grep b"\njudge C2 "zero exceptions"\ncheck I1 y absent f\n' > "$Z/g0/measure.sh"
+cat > "$Z/g0/measure.sh" <<'MEAS'
+BASE=${MEASURE_BASE_URL:-http://localhost:1}
+check() {  # check <id> '<label>' <command>
+  if "$@"; then echo PASS; else echo FAIL; fi
+}
+absent() { ! grep -q "$1" "$2"; }   # absent <pattern> <path>
+# --- contract
+check C1 x sh -c "curl a | grep b"
+judge C2 "the tone is formal
+  threshold: zero exceptions"
+check C3 z true
+check C4 w tests_api -k judge_panel
+# --- invariants
+check I1 y absent f
+printf 'SCORE %s' "$P"
+MEAS
 LOCKED=$(sh "$AM" lock "$Z/g0")
 AN=0   # a fresh copy per case: nothing to remove between two of them
 redo() { AN=$((AN+1)); GX="$Z/case-$AN"; cp -r "$Z/g0" "$GX"; printf '## A1 — C1\n' > "$GX/AMENDMENTS.md"; }
 am() { sh "$AM" check "$GX" $LOCKED 2>&1 | head -n1 | cut -c1-3; }
-redo; sed -i.bak 's#GET /a#GET /b | x#' "$GX/GOAL.md"; sed -i.bak 's/curl a/curl b/' "$GX/measure.sh"
+redo; sed -i.bak 's#GET /a#GET /b \\\\| x#' "$GX/GOAL.md"; sed -i.bak 's/curl a/curl b/' "$GX/measure.sh"
 chk "a corrected verifier       → ok" "$(am)" "ok:"
 redo; : > "$GX/AMENDMENTS.md";                             chk "…not written down          → refused" "$(am)" "REF"
 redo; sed -i.bak 's/is sorted/exists/' "$GX/GOAL.md";      chk "a reworded assertion       → refused" "$(am)" "REF"
@@ -1024,7 +1090,15 @@ redo; sed -i.bak 's/zero exc/two exc/' "$GX/GOAL.md";      chk "a softened thres
 redo; sed -i.bak 's/zero exc/two exc/' "$GX/measure.sh";   chk "…in measure.sh             → refused" "$(am)" "REF"
 redo; sed -i.bak '/^check I1/d' "$GX/measure.sh";          chk "a dropped invariant row    → refused" "$(am)" "REF"
 redo; sed -i.bak 's/^check C1/judge C1/' "$GX/measure.sh"; chk "a check turned into a judge → refused" "$(am)" "REF"
-redo; printf '## A1\n## A2\n## A3\n' > "$GX/AMENDMENTS.md"; chk "a third amendment          → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^\(check C[134] .\).*/\1 other/' "$GX/measure.sh"; printf '## A1 — C1\n## A2 — C3\n## A3 — C4\n' > "$GX/AMENDMENTS.md"
+chk "a third amended row        → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^check I1 .*/check I1 y true/' "$GX/measure.sh"; chk "a row no heading names     → refused" "$(am)" "REF"
+redo; sed -i.bak 's/ and rejects every other type//' "$GX/GOAL.md"; chk "words after a bare | in an assertion → refused" "$(am)" "REF"
+redo; sed -i.bak 's/threshold: zero/threshold: ten/' "$GX/measure.sh"; chk "a rubric's second line     → refused" "$(am)" "REF"
+redo; sed -i.bak 's/echo FAIL/echo PASS/' "$GX/measure.sh"; chk "the scoring function       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/judge_panel/judge_board/' "$GX/GOAL.md" "$GX/measure.sh"; printf '## A1 — C4\n' > "$GX/AMENDMENTS.md"
+chk "a selector named judge_…   → ok" "$(am)" "ok:"
+redo; sed -i.bak 's/localhost:1/localhost:2/' "$GX/measure.sh"; chk "a wrong default origin     → ok" "$(am)" "ok:"
 
 # ================================================================ 19. the panel's scope
 printf '\n\033[1m19. A goal'"'"'s own notes do not move the scope under a verdict\033[0m\n'
@@ -1044,6 +1118,11 @@ FULL=$(sh "$DIFF" "$Y" . --no-token)
 chk "run files are not in the review's diff" "$(printf '%s\n' "$FULL" | grep -c 'NOTE-')" "0"
 chk "…the code and the contract are     " "$(printf '%s\n' "$FULL" | grep -cE '^\+(code|the contract)$')" "2"
 echo more >> "$Y/app.py"
+Y2="$BASE/panel2"; mk_workspace "$Y2"; printf -- '- **project_name**: f\n- **project_management_dir**: ../pm\n' > "$Y2/spec.md"
+echo a > "$Y2/app.py"; git -C "$Y2" add -A; git -C "$Y2" commit -qm base; echo changed > "$Y2/app.py"; echo un > "$Y2/été.py"
+FULL=$(sh "$DIFF" "$Y2" . --no-token)
+chk "a pm dir outside the repo keeps the diff" "$(printf '%s\n' "$FULL" | grep -c '^+changed$')" "1"
+chk "an accented untracked file is in the diff" "$(printf '%s\n' "$FULL" | grep -c '^+un$')" "1"
 chk "code still moves the scoped digest " "$([ "$(sdig)" != "$S0" ] && echo moved)" "moved"
 
 # ================================================================ verdict

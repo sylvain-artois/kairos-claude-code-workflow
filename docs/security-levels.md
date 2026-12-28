@@ -47,7 +47,7 @@ This table is the contract every flow applies.
 
 `GOAL.md` may carry its own `security_level`. It can **raise** the level of the services the goal touches, including a service that has not opted in, and never lower it. The strongest value wins. Since `GOAL.md` is locked during a run, the level is too.
 
-A run that lowers `security_level`, or turns `security_review` off, in a service's spec raises an alarm: `spec.md` is in the tree, and a run must not be able to weaken its own gate.
+A run that lowers `security_level`, turns `security_review` off, changes `security_command`, or sets `review_command` to `skip` in a service's spec raises an alarm: `spec.md` is in the tree, and a run must not be able to weaken its own gate.
 
 From `elevated` up, `/kairos:create-goal` also proposes security **invariants** for the goal, such as "a request without a session gets 401 on every route this goal adds". An invariant is measured after every round. A review happens once, at the end.
 

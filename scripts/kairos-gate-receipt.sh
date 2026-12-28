@@ -156,12 +156,12 @@ _branch_review_state() { # <tree> <state dir> <short tip>
 }
 
 _range_has_code() {      # <tree> <from> → true when from..HEAD touches a non-bookkeeping path
-  _rc_pm=$(_pm_dir "$1"); _rc_docs=$(_docs_dirs "$1")
+  _rc_pm=$(_pm_dir "$1"); _rc_docs=$(_docs_dirs "$1" "$2")
   while IFS= read -r _rc_p; do
     [ -n "$_rc_p" ] || continue
     _is_bk_path "$_rc_p" "$_rc_pm" "$_rc_docs" || return 0
   done <<EOF
-$(git -C "$1" diff --name-only --no-renames "$2" HEAD 2>/dev/null)
+$(git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$2" HEAD 2>/dev/null)
 EOF
   return 1
 }
@@ -305,7 +305,7 @@ do_write() {
   # committed range it covered — at push time nothing is pending, and "0 files" was F12.
   if [ "$W_MECH" = "native-skill" ]; then
     _mb=$(git -C "$_tree" merge-base "${W_BASE:-origin/HEAD}" HEAD 2>/dev/null) || _mb=""
-    if [ -n "$_mb" ]; then _files=$(git -C "$_tree" diff --name-only --no-renames "$_mb" HEAD 2>/dev/null)
+    if [ -n "$_mb" ]; then _files=$(git -C "$_tree" -c core.quotePath=false diff --name-only --no-renames "$_mb" HEAD 2>/dev/null)
     else _files=""; fi
   else
     _files=$(_changed_paths "$_tree")
@@ -425,7 +425,7 @@ _is_bk_path() {          # <path> <pm dir> <docs dirs>
 }
 
 _is_bookkeeping() {      # <tree> → true when EVERY pending path is close-story bookkeeping
-  _bk_pm=$(_pm_dir "$1"); _bk_docs=$(_docs_dirs "$1")
+  _bk_pm=$(_pm_dir "$1"); _bk_docs=$(_docs_dirs "$1" HEAD)
   _bk_n=0
   # Fed by a heredoc, not a pipe: a `while` in a pipeline runs in a subshell, where
   # `return 1` returns from nothing at all.

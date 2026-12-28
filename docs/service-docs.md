@@ -80,6 +80,8 @@ Its duties:
 - **Exit non-zero on failure.** A failed documentation step is reported, and stops a story's close or a goal's finalization on a question. The source commit already made is kept.
 - **Need nobody.** Add an `allow` rule: an unattended run cannot answer a prompt ([permissions.md](permissions.md)).
 
+The gate reads `docs_dir` from the last commit, so changing it takes effect one commit later.
+
 Under the armed commit gate (`enforce`), the documentation commit is exempt only when it holds Markdown under `docs_dir`, `spec.md` files and project management. A generator that writes JSON or HTML there needs an `--override` for that commit ([gate-receipts.md](gate-receipts.md)).
 
 ## Moving an existing spec to pages

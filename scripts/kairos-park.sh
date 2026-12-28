@@ -41,6 +41,10 @@ save)
   NESTED=$(g ls-files --others --exclude-standard | grep '/$' | head -n 5)
   [ -z "$NESTED" ] || refuse "nested git repository, which a snapshot cannot hold: $NESTED"
 
+  # Edits git was told not to look at would be overwritten below without having been saved.
+  HIDDEN=$(g -c core.quotePath=false ls-files -v | sed -n 's/^[a-z] //p' | head -n 5)
+  [ -z "$HIDDEN" ] || refuse "marked assume-unchanged, so git cannot see its edits: $HIDDEN"
+
   D=$(mktemp -d) || _die "mktemp failed"
   trap 'rm -rf "${D:?}"' EXIT
   IDX=$(g rev-parse --git-path index); case "$IDX" in /*) ;; *) IDX="$WORK/$IDX" ;; esac
@@ -56,6 +60,12 @@ save)
   gi update-index -q --refresh >/dev/null 2>&1
   { gi diff-files --quiet && [ -z "$(gi ls-files --others --exclude-standard)" ]; } \
     || refuse "the tree changed while it was being saved; is something still writing to it?"
+  # A path the snapshot records as deleted but which is on disk: untracked and ignored since,
+  # or replaced by a directory. The reset would write HEAD's version over it.
+  g -c core.quotePath=false diff --name-only --no-renames --diff-filter=D HEAD "$C" > "$D/deleted"
+  while IFS= read -r f; do
+    if [ -e "$WORK/$f" ] || [ -L "$WORK/$f" ]; then refuse "$f is on disk but not in the snapshot"; fi
+  done < "$D/deleted"
   if OLD=$(g rev-parse --verify -q "$REF"); then
     g update-ref "refs/kairos/parked-before/$SLUG/$(printf '%s' "$OLD" | cut -c1-12)" "$OLD"
   fi
@@ -82,6 +92,15 @@ save)
 restore)
   C=$(g rev-parse --verify -q "$REF") || refuse "nothing is parked under '$SLUG'"
   [ -z "$(g status --porcelain --untracked-files=all)" ] || refuse "the tree is not clean"
+  # "Clean" does not count ignored files, and a cherry-pick overwrites them.
+  D=$(mktemp -d) || _die "mktemp failed"
+  trap 'rm -rf "${D:?}"' EXIT
+  g -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$C^" "$C" > "$D/added"
+  while IFS= read -r f; do
+    if [ -e "$WORK/$f" ] && ! g ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+      refuse "$f already exists here, ignored by git; move it away first"
+    fi
+  done < "$D/added"
   if ! g cherry-pick --no-commit "$C" >/dev/null 2>&1; then
     BAD=$(g diff --name-only --diff-filter=U | head -n 20)
     g reset -q --hard HEAD       # the tree was clean a line ago: nothing else can be in it

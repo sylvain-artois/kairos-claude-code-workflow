@@ -45,6 +45,14 @@ where **Changed** says otherwise.
 - **The oversized-spec warning counts bytes as well as lines**, and sees a service whose path
   is the repository root.
 - `/kairos:init` writes a documentation index instead of empty section stubs.
+- **`security_review` is read by a script in the flows.** Any case of `true` counts, and a value
+  that is neither true nor false stops with an error instead of meaning "off".
+
+### Fixed
+
+- **Files with accented names were half invisible to the gates.** git quotes such paths, so an
+  untracked `été.py` was missing from the diff a review reads, and changing its content did not
+  move the digest a receipt is tied to.
 
 ## [2.3.0] - 2026-12-20
 

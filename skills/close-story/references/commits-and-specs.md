@@ -60,7 +60,7 @@ protect.
 | `command` | from `{WORK}`: `export KAIROS_WORK={WORK} KAIROS_SERVICE={service} KAIROS_SERVICE_PATH={service.path} KAIROS_DOCS_DIR={DOCS-DIR} KAIROS_SINCE={SRC_SHA} KAIROS_UNIT=STORY-{NNN} KAIROS_UNIT_FILE={STORY_FILE}` on its own line, then `{COMMAND}` as declared |
 | `none`, `skip` | nothing; say so in the summary |
 
-Then `kairos-docs.sh check {WORK}`, which reads the disk: `OUTSIDE` means the step wrote something that is not documentation. Stop and ask. What follows was measured on `spec-update` and holds for every mode.
+Run `kairos-docs.sh begin {WORK}` once before them: it notes what is already pending, which is not their doing. Then `kairos-docs.sh check {WORK}`, which reads the disk: `OUTSIDE` means the step wrote something that is not documentation. Stop and ask. What follows was measured on `spec-update` and holds for every mode.
 
 The default updaters are forked skills, one call per service that has a `{path}/spec.md`. Their
 procedure lives in their own files.
