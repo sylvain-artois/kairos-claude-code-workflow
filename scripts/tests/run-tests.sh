@@ -818,6 +818,45 @@ chk "the tree stays clean (seeds are ignored)" "$(git -C "$GS/wt" status --porce
 chk "a second run seeds the same set" "$(run_seed | grep -c seeded)" "$(printf '%s\n' "$out" | grep -c seeded)"
 bash -n "$BASE/goal-seed.sh" 2>/dev/null && ok "the block parses under bash" || no "the block parses under bash" "bash -n failed"
 
+# ================================================================ 15. the quiet hook
+printf '\n\033[1m15. The reminder is off unless asked for, and never about documentation\033[0m\n'
+
+Q="$BASE/quiet"; mkdir -p "$Q"
+git init -q --bare "$Q/o.git"; git clone -q "$Q/o.git" "$Q/w" 2>/dev/null; QW="$Q/w"
+git -C "$QW" config user.email t@t; git -C "$QW" config user.name t
+mkdir -p "$QW/api" "$QW/pm"
+qspec() { printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| name | path |\n|------|------|\n| api | api/ |\n' > "$QW/spec.md"
+          printf -- '- **name**: api\n- **security_review**: %s\n' "$1" > "$QW/api/spec.md"; }
+qspec true; echo a > "$QW/api/a.py"
+git -C "$QW" add -A; git -C "$QW" commit -qm init; git -C "$QW" push -q origin HEAD:main 2>/dev/null
+git -C "$QW" fetch -q origin; git -C "$QW" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+git -C "$QW" checkout -q -b feature/q
+qc()   { git -C "$QW" add -A; git -C "$QW" commit -qm "$1"; }
+qsay() { payload "git -C $QW commit -m x" "$QW" | KAIROS_NOTICE="${1:-}" sh "$RECEIPT" --after-commit 2>/dev/null | grep -c additionalContext; }
+qpush() { sh "$RECEIPT" --pre-push --tree "$QW" 2>&1 | wc -l | tr -d ' '; }
+
+echo b >> "$QW/api/a.py"; qc "feat: b"
+chk "code commit, default          → silent" "$(qsay)" "0"
+chk "code commit, notice on        → reminds" "$(qsay on)" "1"
+chk "pre-push, uncovered code      → one line" "$(qpush)" "1"
+sh "$RECEIPT" --set-notice on --tree "$QW" >/dev/null
+chk "--set-notice on, this tree    → reminds" "$(qsay)" "1"
+chk "the environment overrides it  → silent" "$(qsay off)" "0"
+sh "$RECEIPT" --set-notice default --tree "$QW" >/dev/null
+
+QT=$(sh "$DIFF" "$QW" --branch origin/HEAD --names | sed -n 's/^SCOPE-TOKEN: //p')
+sh "$RECEIPT" --write --gate security --mechanism native-skill --scope-token "$QT" --tree "$QW" >/dev/null 2>&1
+chk "reviewed tip                  → silent" "$(qsay on)/$(qpush)" "0/0"
+echo n > "$QW/pm/note.md"; qc "docs: note"
+chk "docs on a reviewed tip        → still covered" "$(qsay on)/$(qpush)" "0/0"
+echo c >> "$QW/api/a.py"; qc "feat: c"
+chk "new code after the review     → owed again" "$(qsay on)/$(qpush)" "1/1"
+qspec false; qc "chore: opt out"
+chk "no service opted in           → never owed" "$(qsay on)/$(qpush)" "0/0"
+chk "and the push log says so      " "$(payload "git -C $QW push" "$QW" | sh "$RECEIPT" --verify; field "$(logfile "$QW")" native_pass)" "not-owed"
+git -C "$QW" checkout -q -b feature/docs origin/main; mkdir -p "$QW/pm"; echo m > "$QW/pm/m.md"; qc "docs: only"
+chk "a docs-only branch            → never owed" "$(qsay on)/$(qpush)" "0/0"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

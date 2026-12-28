@@ -45,6 +45,47 @@ _spec_field() {          # _spec_field <tree> <field>
     | head -n1 | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e 's/^`//' -e 's/`$//'
 }
 
+# The services a root spec declares, one "name<TAB>path" per line, read from the
+# `## Services` table by its header row (the column order is not fixed).
+_services() {            # _services <tree>
+  [ -f "$1/spec.md" ] || return 0
+  awk -F'|' '
+    function trim(s) { gsub(/^[ \t`]+|[ \t`\r]+$/, "", s); return s }
+    /^## /            { on = ($0 ~ /^## Services/); hdr = 0; next }
+    on && /^[ \t]*\|/ {
+      if (!hdr) { for (i = 1; i <= NF; i++) { c = tolower(trim($i)); if (c == "name") n = i; if (c == "path") q = i }
+                  hdr = 1; next }
+      if ($0 ~ /^[ \t]*\|[ \t:|-]+$/ || !n || !q) next
+      if (trim($n) != "") printf "%s\t%s\n", trim($n), trim($q)
+    }' "$1/spec.md" 2>/dev/null
+}
+
+# A service path as git prints paths: no "./" prefix, no trailing slash, "" for the root.
+_norm_path() {
+  _np=${1#./}; _np=${_np%/}
+  case "$_np" in .) _np="" ;; esac
+  printf '%s' "$_np"
+}
+
+# A scalar field of one service's spec, or empty.
+_service_field() {       # _service_field <tree> <service path> <field>
+  _vf_p=$(_norm_path "$2")
+  _spec_field "$1${_vf_p:+/$_vf_p}" "$3"
+}
+
+# Does any declared service opt in to the security review? The root spec counts too: a
+# single-service workspace has one file for both.
+_security_opted_in() {   # _security_opted_in <tree>
+  [ "$(_spec_field "$1" security_review)" = "true" ] && return 0
+  while IFS='	' read -r _so_n _so_p; do
+    [ -n "$_so_n" ] || continue
+    [ "$(_service_field "$1" "$_so_p" security_review)" = "true" ] && return 0
+  done <<EOF
+$(_services "$1")
+EOF
+  return 1
+}
+
 # Where this tree's receipts, tokens and log live. Keyed by absolute path, named for
 # readability. State lives OUTSIDE the repository: `close-story` commits with `git add -A`,
 # so in-tree state would be committed — and an untracked receipt would enter the very

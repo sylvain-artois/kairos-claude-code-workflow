@@ -7,10 +7,11 @@
 #   --digest                    print the digest of the tree's pending change set
 #   --write --gate NAME         record that gate NAME ran on that change set
 #   --verify                    PreToolUse hook: inspect a git commit / git push
-#   --after-commit              PostToolUse hook: state the native pass now owed
+#   --after-commit              PostToolUse hook: retire spent receipts; remind if asked to
 #   --pre-push --tree DIR       git pre-push hook: is the tip covered by a native pass?
 #   --where                     where this tree's state lives, and which mode is armed
 #   --set-mode observe|enforce  arm or disarm refusal, for one tree or the whole machine
+#   --set-notice on|off         arm or disarm the reminder after a commit (default: off)
 #
 # TWO MODES, and exactly one thing separates them:
 #
@@ -113,6 +114,58 @@ _resolve_mode() {        # [<tree>] → sets KAIROS_MODE and KAIROS_MODE_SOURCE
   esac
 }
 
+# ---------------------------------------------------------------- the reminder
+#
+# Off by default. The reminder used to follow EVERY commit made in a Kairos workspace —
+# docs, bookkeeping, sessions that had nothing to do with Kairos, workspaces where no
+# service had opted in. Inside a run it was redundant: every flow owns an explicit
+# branch-review step before its push. Outside a run it was noise, and noise an agent acts
+# on: a model that reads "owed" may start a review nobody asked for.
+#
+# Same sources as the mode, same reason to keep them outside the working tree.
+_resolve_notice() {      # <tree> → on|off
+  _rn="off"; _rn_root="${KAIROS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/kairos}"
+  for _rn_f in "$_rn_root/notice" "$(_state_dir "$1")/notice"; do
+    [ -f "$_rn_f" ] || continue
+    case "$(head -n1 "$_rn_f" 2>/dev/null | tr -d ' \011\015\012')" in on) _rn="on" ;; off) _rn="off" ;; esac
+  done
+  case "${KAIROS_NOTICE:-}" in on|off) _rn="$KAIROS_NOTICE" ;; esac
+  printf '%s' "$_rn"
+}
+
+# Is a branch review owed for what this branch carries? Prints one word:
+#
+#   covered     this exact tip has a receipt
+#   not-owed    no service opted in, or no CODE moved since the last covered commit — or,
+#               with no receipt at all, since the merge base with origin/HEAD
+#   uncovered   code is about to leave that no branch review has seen
+#
+# A docs commit on top of a reviewed tip keeps the review: nothing it certified has moved.
+_branch_review_state() { # <tree> <state dir> <short tip>
+  [ -f "$2/receipts/head-$3.security.json" ] && { printf covered; return 0; }
+  _security_opted_in "$1" || { printf not-owed; return 0; }
+  for _br_f in "$2"/receipts/head-*.security.json; do
+    [ -f "$_br_f" ] || continue
+    _br_sha=${_br_f##*/head-}; _br_sha=${_br_sha%.security.json}
+    git -C "$1" merge-base --is-ancestor "$_br_sha" HEAD 2>/dev/null || continue
+    _range_has_code "$1" "$_br_sha" || { printf not-owed; return 0; }
+  done
+  _br_mb=$(git -C "$1" merge-base origin/HEAD HEAD 2>/dev/null) || _br_mb=""
+  if [ -n "$_br_mb" ] && ! _range_has_code "$1" "$_br_mb"; then printf not-owed; return 0; fi
+  printf uncovered
+}
+
+_range_has_code() {      # <tree> <from> → true when from..HEAD touches a non-bookkeeping path
+  _rc_pm=$(_pm_dir "$1")
+  while IFS= read -r _rc_p; do
+    [ -n "$_rc_p" ] || continue
+    _is_bk_path "$_rc_p" "$_rc_pm" || return 0
+  done <<EOF
+$(git -C "$1" diff --name-only --no-renames "$2" HEAD 2>/dev/null)
+EOF
+  return 1
+}
+
 # ---------------------------------------------------------------- modes
 
 do_digest() {
@@ -127,6 +180,7 @@ do_where() {
   _sd=$(_state_dir "$_tree")
   _resolve_mode "$_tree"
   _kt="no — this hook is silent here"; _is_kairos_tree "$_tree" && _kt="yes"
+  printf 'notice:    %s\n' "$(_resolve_notice "$_tree")"
   printf 'tree:      %s\nkairos:    %s\nstate:     %s\nreceipts:  %s/receipts\ntokens:    %s/pending\nlog:       %s/gate-log.jsonl\nmode:      %s (from %s)\n' \
     "$_tree" "$_kt" "$_sd" "$_sd" "$_sd" "$_sd" "$KAIROS_MODE" "$KAIROS_MODE_SOURCE"
 }
@@ -161,6 +215,24 @@ do_set_mode() {
     *)  printf '  note: KAIROS_MODE=%s is set in this environment and overrides the file.\n' \
           "$KAIROS_MODE_ENV" ;;
   esac
+}
+
+# --set-notice — the reminder's switch. Same shape as --set-mode.
+do_set_notice() {
+  case "$SET_NOTICE" in on|off|default) ;; *)
+    _die "--set-notice takes on, off or default (got '$SET_NOTICE')" ;; esac
+  if [ -n "$ARG_TREE" ]; then
+    _tree=$(_toplevel "$ARG_TREE") || true
+    [ -n "$_tree" ] || _die "not a git work tree: $ARG_TREE"
+    _f="$(_state_dir "$_tree")/notice"; _scope="$_tree"
+  else
+    _f="${KAIROS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/kairos}/notice"
+    _scope="every Kairos tree on this machine"
+  fi
+  mkdir -p "$(dirname "$_f")" 2>/dev/null || _die "cannot create $(dirname "$_f")"
+  if [ "$SET_NOTICE" = "default" ]; then rm -f "$_f" 2>/dev/null || true
+  else printf '%s\n' "$SET_NOTICE" > "$_f" || _die "cannot write $_f"; fi
+  printf '✓ reminder after a commit: %s — %s\n' "$SET_NOTICE" "$_scope"
 }
 
 do_write() {
@@ -340,20 +412,28 @@ _commit_subject() {      # <command> → the subject, or empty
 # Deliberately narrow — only what close-story itself writes after its code commit: the
 # project-management directory, and `spec.md` at the root or in any service directory.
 # One source file in the set and the whole commit is code again.
+_pm_dir() {              # <tree> → the project-management directory
+  _pd=$(_spec_field "$1" project_management_dir) || _pd=""
+  printf '%s' "${_pd:-project-management}"
+}
+
+_is_bk_path() {          # <path> <pm dir>
+  case "$1" in
+    "$2"/*)             return 0 ;;   # stories, PRDs, goals, the done archive, ROADMAP.md
+    spec.md|*/spec.md)  return 0 ;;   # the root spec and every service spec
+  esac
+  return 1
+}
+
 _is_bookkeeping() {      # <tree> → true when EVERY pending path is close-story bookkeeping
-  _bk_pm=$(_spec_field "$1" project_management_dir) || _bk_pm=""
-  [ -n "$_bk_pm" ] || _bk_pm="project-management"
+  _bk_pm=$(_pm_dir "$1")
   _bk_n=0
   # Fed by a heredoc, not a pipe: a `while` in a pipeline runs in a subshell, where
   # `return 1` returns from nothing at all.
   while IFS= read -r _bk_p; do
     [ -n "$_bk_p" ] || continue
     _bk_n=$((_bk_n + 1))
-    case "$_bk_p" in
-      "$_bk_pm"/*)        continue ;;   # stories, PRDs, the done archive, ROADMAP.md
-      spec.md|*/spec.md)  continue ;;   # the root spec and every service spec
-      *)                  return 1 ;;
-    esac
+    _is_bk_path "$_bk_p" "$_bk_pm" || return 1
   done <<EOF
 $(_changed_paths "$1")
 EOF
@@ -552,11 +632,8 @@ And if the gate itself is wrong, it gets out of the way:
 _verify_push() {
   _tip=$(git -C "$_tree" rev-parse --short HEAD 2>/dev/null || printf '?')
   _r="$_sd/receipts/head-$_tip.security.json"
-  if [ -f "$_r" ]; then
-    _cov="covered"; _res=$(sed -n 's/.*"result":"\([^"]*\)".*/\1/p' "$_r" | head -n1)
-  else
-    _cov="uncovered"; _res="none"
-  fi
+  _cov=$(_branch_review_state "$_tree" "$_sd" "$_tip"); _res="none"
+  [ -f "$_r" ] && _res=$(sed -n 's/.*"result":"\([^"]*\)".*/\1/p' "$_r" | head -n1)
   # How far back does the last native pass reach? Names what is about to be pushed
   # unreviewed, which is the sentence step 5 will need to write when it refuses.
   _unrev=$(find "$_sd/receipts" -maxdepth 1 -name 'head-*.security.json' 2>/dev/null | wc -l | tr -d ' ')
@@ -565,9 +642,10 @@ _verify_push() {
     "$(_now)" "$KAIROS_MODE" "$KAIROS_MODE_SOURCE" "$(_esc "$_tree")" "$(_esc "$_branch")" "$_tip" "$_cov" "$(_esc "$_res")" "${_unrev:-0}")"
 }
 
-# --after-commit — the PostToolUse hook. States the obligation; executes nothing.
-# An obligation, not an execution: the native pass is the user's to run (or close-story's),
-# and a hook that ran a security review would be a hook that spends money unasked.
+# --after-commit — the PostToolUse hook. Retires the receipts the commit spent, always.
+# Then, only where the reminder is switched on, states the branch review now owed. An
+# obligation, not an execution: a hook that ran a security review would be a hook that
+# spends money unasked.
 do_after_commit() {
   RAW=$(cat 2>/dev/null || true)
   case "$RAW" in *commit*) ;; *) exit 0 ;; esac
@@ -588,7 +666,8 @@ do_after_commit() {
   _branch=$(git -C "$_tree" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '?')
   _sd=$(_state_dir "$_tree")
   _retire_receipts "$_sd" "$_tree"
-  [ -f "$_sd/receipts/head-$_tip.security.json" ] && exit 0
+  [ "$(_resolve_notice "$_tree")" = "on" ] || exit 0
+  [ "$(_branch_review_state "$_tree" "$_sd" "$_tip")" = "uncovered" ] || exit 0
 
   _msg="Kairos: commit $_tip is now on $_branch, and Anthropic's native security-review has not covered it. That pass is owed before the next push — it is the second stage of the gate (the per-story Kairos gate does not replace it: it sees uncommitted work, this one sees the whole branch). Mint the scope token first with: sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh\" $_tree --branch origin/HEAD --names — then run the security-review skill from this tree, and record it with: sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/kairos-gate-receipt.sh\" --write --gate security --mechanism native-skill --scope-token <SCOPE-TOKEN> --tree $_tree"
   printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' "$(_esc "$_msg")"
@@ -622,19 +701,10 @@ do_pre_push() {
   mkdir -p "$_sd" 2>/dev/null || true
   _resolve_mode "$_tree"
 
-  if [ -f "$_sd/receipts/head-$_tip.security.json" ]; then
-    _cov="covered"
-  else
-    _cov="uncovered"
-    printf '\n\033[33m⚠ Kairos — this push is NOT blocked, and will not be\033[0m\n' >&2
-    printf '  Commit %s on %s is about to leave this machine, and\n' "$_tip" "$_branch" >&2
-    printf "  Anthropic's native security-review has not covered it.\n" >&2
-    printf '  The per-story Kairos gate does not replace it: that one sees uncommitted\n' >&2
-    printf '  work, this one sees the whole branch against origin.\n\n' >&2
-    printf '  To cover it: run the security-review skill from %s, then\n' "$_tree" >&2
-    printf '    sh %s/kairos-diff.sh %s --branch origin/HEAD --names   # mints SCOPE-TOKEN\n' "$(dirname "$0")" "$_tree" >&2
-    printf '    sh %s --write --gate security --mechanism native-skill --scope-token <SCOPE-TOKEN> --tree %s\n\n' "$0" "$_tree" >&2
-  fi
+  _cov=$(_branch_review_state "$_tree" "$_sd" "$_tip")
+  # One line. The reader is a human at a terminal who is about to push anyway.
+  [ "$_cov" = "uncovered" ] && printf 'kairos: %s on %s carries code no branch security review has covered (push not blocked).\n' \
+    "$_tip" "$_branch" >&2
   _log "$_sd" "$(printf '{"at":"%s","mode":"%s","mode_source":"%s","event":"pre-push-hook","decision":"allow","tree":"%s","branch":"%s","tip":"%s","native_pass":"%s"}' \
     "$(_now)" "$KAIROS_MODE" "$KAIROS_MODE_SOURCE" "$(_esc "$_tree")" "$(_esc "$_branch")" "$_tip" "$_cov")"
   exit 0
@@ -643,7 +713,7 @@ do_pre_push() {
 # ---------------------------------------------------------------- argv
 
 MODE=""; W_TREE=""; W_GATE=""; W_STORY=""; W_SERVICES=""; W_REASON=""; W_RESULT="passed"
-W_MECH=""; W_TOKEN=""; W_SCOPE_CMD=""; ARG_TREE=""; SET_MODE=""
+W_MECH=""; W_TOKEN=""; W_SCOPE_CMD=""; ARG_TREE=""; SET_MODE=""; SET_NOTICE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -655,6 +725,8 @@ while [ $# -gt 0 ]; do
     --where)        MODE="where" ;;
     --set-mode)     shift; [ $# -gt 0 ] || _die "--set-mode needs observe, enforce or default"
                     MODE="set-mode"; SET_MODE="$1" ;;
+    --set-notice)   shift; [ $# -gt 0 ] || _die "--set-notice needs on, off or default"
+                    MODE="set-notice"; SET_NOTICE="$1" ;;
     --tree)         shift; [ $# -gt 0 ] || _die "--tree needs a value"; W_TREE="$1"; ARG_TREE="$1" ;;
     --gate)         shift; [ $# -gt 0 ] || _die "--gate needs a value"; W_GATE="$1" ;;
     --mechanism)    shift; [ $# -gt 0 ] || _die "--mechanism needs a value"; W_MECH="$1" ;;
@@ -680,5 +752,6 @@ case "$MODE" in
   pre-push)     do_pre_push ;;
   where)        do_where "${ARG_TREE:-$PWD}" ;;
   set-mode)     do_set_mode ;;
-  *)            _die "one of --digest, --write, --verify, --after-commit, --pre-push, --where, --set-mode is required" ;;
+  set-notice)   do_set_notice ;;
+  *)            _die "one of --digest, --write, --verify, --after-commit, --pre-push, --where, --set-mode, --set-notice is required" ;;
 esac

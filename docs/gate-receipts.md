@@ -25,9 +25,31 @@ to the exact content that gate saw.
 They are separate on purpose. The producer has no mode: it behaves identically no matter
 what the verifiers do with its output. Only the verifiers have a mode.
 
-There is a fourth, quieter part: a `PostToolUse` hook that, after a commit lands, states
-the native pass now owed before the next push. It is an **obligation, not an execution** —
-a hook that ran a security review would be a hook that spends money unasked.
+There is a fourth part, silent by default: a `PostToolUse` hook that retires the receipts a
+commit has spent, and can also remind the session that a branch review is owed.
+
+### The reminder, and why it is off
+
+The reminder used to follow every commit in a Kairos workspace: documentation, bookkeeping,
+sessions that had nothing to do with Kairos, projects where no service had opted in. Inside
+a run it was redundant, because every flow has its own branch-review step before the push.
+Outside a run it was noise, and an agent that reads "owed" may start a review nobody asked
+for. So it is off unless you ask for it:
+
+```bash
+sh "…/kairos-gate-receipt.sh" --set-notice on --tree /path/to/tree   # this tree
+sh "…/kairos-gate-receipt.sh" --set-notice on                        # every Kairos tree here
+KAIROS_NOTICE=on                                                     # this session
+```
+
+It is stored next to the mode, outside the repository, for the same reason. Switched on, it
+speaks only when a review is really owed: a service has `security_review: true`, **and** code
+has changed since the last commit a branch review covered. A documentation commit on top of
+a reviewed one keeps the review. The git `pre-push` hook follows the same rule and prints one
+line.
+
+What this gives up: nothing reminds you if a run skips its own branch review. The push log
+still records it as `uncovered`.
 
 ## Two modes
 
@@ -206,8 +228,9 @@ What to look for:
   fired. `mode_source` says where the arming came from, which is the first thing to check
   when a refusal is a surprise. A refusal writes no `last-verified`: nothing was consumed,
   so nothing is retired.
-- `"event":"push"` with `"native_pass":"uncovered"` — commits are leaving the machine that
-  Anthropic's built-in pass has not seen. Stage 1 covered them per story; stage 2 has not.
+- `"event":"push"` with `"native_pass":"uncovered"` — code is leaving the machine that
+  Anthropic's built-in pass has not seen. Stage 1 covered it per story; stage 2 has not.
+  `not-owed` means no service opted in, or no code changed since the last reviewed commit.
 - `mechanisms` naming `kairos-agent` (or `kairos-fork`) where you expected `native-skill`,
   or the reverse — the two stages have different scopes, and a receipt that names the wrong
   one is a gate aimed at the wrong thing.
@@ -274,7 +297,7 @@ an existing one (husky and friends) is **chained, never replaced** — otherwise
 would silently lose every hook it has, inside the worktree only, which is the worst place
 for a surprise.
 
-**It warns and exits 0.** That is not a stage of a rollout, it is the settled answer: this
+**It prints at most one line and exits 0.** That is not a stage of a rollout, it is the settled answer: this
 hook will never block a push. See *What `enforce` never does* above.
 
 ## Installing and changing it

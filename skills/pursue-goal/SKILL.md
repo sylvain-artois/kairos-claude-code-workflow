@@ -24,7 +24,7 @@ When `/kairos:pursue-goals` drives this file — several goals, one shared tree 
 
 1. **Preflight step 1 is the chain's.** The tree and branch are the chain run's (`{worktree_prefix}-{run-slug}` / `feature/{run-slug}`, whatever its Preflight verified) — do not check this goal's slug against the directory or branch name, and create or switch nothing.
 2. **Preflight step 4's prompt is skipped.** The chain's single go-ahead covered it: print the run-plan block as information, ask nothing.
-3. **Phase 3 ends after `references/finalize.md` § 3.3.** Gates, source commit, specs, archive — all per goal, as written. The branch security review (§ 3.4), push, PR/MR and teardown (§ 3.5) belong to the chain, once, after its last goal; the receipt hook's "branch review owed" notice after the commits is answered there.
+3. **Phase 3 ends after `references/finalize.md` § 3.3.** Gates, source commit, specs, archive — all per goal, as written. The branch security review (§ 3.4), push, PR/MR and teardown (§ 3.5) belong to the chain, once, after its last goal.
 
 ## Cardinal rules (do not break)
 
@@ -254,7 +254,7 @@ The evaluator gets at most **one pass per green yardstick**: after its FAIL, the
 1. **Gates per impacted service**, each once, **each in a dedicated agent** — never in your own context — and each green verdict confirmed in the verdict store before its receipt (F32; the commands are in `references/finalize.md`): tests (`/kairos:gate-tests … --story goal-{slug}`, `--worktree-id {slug}` under `epic_shared`), review (`kairos-diff.sh` token → `/kairos:review` or the service's `review_command` → receipt `kairos-agent`), security (`/kairos:gate-security` → receipt; **High/Critical is an alarm**). A red test or a Critical/High review finding is a signal for one extra round when a round remains.
 2. **Source commit** — `git add` of the impacted paths and `{GOAL_DIR}`, never `-A`; hold `SRC_SHA`.
 3. **Specs and close** — `/kairos:spec-update {service} --from {WORK} --story goal-{slug} --since {SRC_SHA}` per impacted service; `status: achieved` in `GOAL.md`, `run_status: achieved` in `STATE.md`; **archive**: `git -C {WORK} mv {GOAL_DIR} {pm}/goals/done/{slug}`; `pm_derive_command` when the spec declares one; the docs commit.
-4. **Branch security review (stage 2)** — the whole branch, `kairos-diff.sh {WORK} --branch origin/HEAD --names` for the token, the built-in `security-review` skill delegated to a `general-purpose` agent, receipt `--mechanism native-skill`. The Kairos hook asks for it after every commit; this is where it is done, before the push.
+4. **Branch security review (stage 2)** — the whole branch, `kairos-diff.sh {WORK} --branch origin/HEAD --names` for the token, the built-in `security-review` skill delegated to a `general-purpose` agent, receipt `--mechanism native-skill`. No hook will remind you: this step is the only place it happens.
 5. **Push** per `push_mode`, the PR/MR command printed with the contract table, the teardown line under `epic_shared` only.
 
 ---

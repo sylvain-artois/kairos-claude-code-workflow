@@ -38,7 +38,7 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
 🤖 Generated with Claude Code"
 ```
 
-**Never `-A`**: a path outside `IMPACTED` and `{GOAL_DIR}` was caught in Phase 1b, and `.playwright-mcp/` is never staged. Hold the sha as `SRC_SHA`. The Kairos receipt hook will now say a branch security review is owed before the push: it is — step 3.4 does it.
+**Never `-A`**: a path outside `IMPACTED` and `{GOAL_DIR}` was caught in Phase 1b, and `.playwright-mcp/` is never staged. Hold the sha as `SRC_SHA`. A branch security review is now owed before the push — step 3.4 does it, and no hook will remind you.
 
 ## 3.3 — Specs, close, archive, docs commit
 
