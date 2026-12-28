@@ -1,6 +1,7 @@
 ---
 tag: C44
-statut: implémenté le 2026-11-24 sur feature/goal-worktree (non mergé, non essayé en session réelle)
+statut: implémenté le 2026-11-24 sur feature/goal-worktree, en usage réel sur Client-3 depuis ;
+  PR #2 mergée, livrée en 2.3.0 ; reste à remettre le clone sur `main` et à migrer Client-1
 gravité: ergonomie / justesse de la mesure en worktree
 origine: commande locale de Client-1 (`.claude/commands/goal-worktree.md` + `scripts/goal_worktree.sh`,
   148 l.), écrite pour combler l'écart entre `/kairos:worktree {slug} --raw` et `/kairos:pursue-goal`
@@ -42,9 +43,14 @@ PR, puis dans `goals/done/` sur `main`, avec les ports du slot.
 
 ## Reste à faire
 
-- Essayer le flux complet sur Client-1. Ce qui n'est pas éprouvé : la forme
-  `claude "/kairos:pursue-goal …"` en premier prompt, l'`eval` de l'env, et la copie des
-  chemins cités sur un vrai `GOAL.md`.
+- ~~Essayer le flux complet~~ **Fait, sans le savoir** : Kairos est chargé en place depuis le
+  clone, et le clone est sur `feature/goal-worktree` depuis le 2026-11-24. Client-3 tourne
+  donc avec C44 depuis un mois. Dans les transcripts conservés (depuis le 2026-12-04),
+  `--goal` a créé 26 arbres distincts, goals seuls et chaînes, chacun avec sa pile lancée
+  par `worktree_setup_command`. L'oubli venait de là : la branche servait tous les jours,
+  donc elle avait l'air mergée.
+- ~~Merger la PR #2~~ **fait**. Reste à remettre le clone sur `main`, quand aucun run ne tourne : tant
+  qu'il est sur une branche, c'est elle qui tourne partout.
 - Migrer Client-1 :
   - déclarer les trois champs ;
   - faire exporter des `MEASURE_*` par la commande `env` de son script de pile ;
