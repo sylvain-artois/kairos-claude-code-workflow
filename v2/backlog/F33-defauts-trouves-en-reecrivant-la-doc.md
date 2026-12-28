@@ -1,6 +1,7 @@
 # F33 — Trois défauts trouvés en réécrivant la doc (2026-12-28)
 
-Lus dans les skills, pas observés sur un run. Non corrigés ; annoncés dans `docs/need-help.md`.
+**Corrigés le 2026-12-28** (`a7049d0`, `feature/docs-security-autonomy`), avec un test pour le premier. Lus dans les skills,
+pas observés sur un run.
 
 1. **Le PRD est archivé dès sa première story.** `skills/close-story/references/archival.md`, Phase 5.2,
    cherche `^Source PRD:` et `^Status:`, alors que les stories écrivent `- **Source PRD**:` et
@@ -11,5 +12,6 @@ Lus dans les skills, pas observés sur un run. Non corrigés ; annoncés dans `d
 3. **La section *In Progress* de `ROADMAP.md` n'est remplie par personne.** `create-story` en crédite
    `implement-story`, qui ne contient pas le mot roadmap.
 
-Correctifs : le motif du 1 (et un test), une ligne dans `finalize.md` pour le 2, supprimer la section ou
-l'alimenter pour le 3.
+Reste ouvert, même famille : dans une chaîne, `finalize.md` §3.1 (a) passe `--worktree-id {slug}`, le slug du
+goal, alors que l'arbre porte celui du run. Le teardown cherche les images par le nom de l'arbre et laisserait
+celles des tests de gate. Lu, pas observé.
