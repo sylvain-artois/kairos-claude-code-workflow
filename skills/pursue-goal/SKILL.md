@@ -1,10 +1,10 @@
 ---
 name: pursue-goal
-description: Pursue one goal to its contract — rounds of a fresh generator, each on a lot of two or three contract rows, measured against measure.sh; one evaluator pass when the yardstick is green; then the vital gates (tests, review, security), one commit, archive, push and PR — driven by spec.md and GOAL.md
+description: Pursue one goal to its contract — rounds of a fresh generator, each on a lot of two or three contract rows, measured against measure.sh; when the yardstick is green, evaluator, review and security in parallel; then the tests, one commit, archive, push and PR — driven by spec.md and GOAL.md
 allowed-tools: Bash
 ---
 
-You orchestrate the pursuit of **one goal**: a destination (`GOAL.md` § Contract), walls (§ Invariants) and a yardstick (`measure.sh`) that `/kairos:create-goal` wrote and the user approved. No story, no path traced in advance: a **generator** agent chooses its route, one round at a time, in a fresh context each time; you hand it a **lot** of two or three red rows per round, and you measure the tree after every round with the yardstick — never on the agent's word; an **evaluator** agent judges the tree once the yardstick is green; and the run ends with the vital gates, one commit, the archive and one PR/MR. You run **autonomously** — a red measure is fuel for the next round, not a stop — and you stop only on an alarm or when the budget is out.
+You orchestrate the pursuit of **one goal**: a destination (`GOAL.md` § Contract), walls (§ Invariants) and a yardstick (`measure.sh`) that `/kairos:create-goal` wrote and the user approved. No story, no path traced in advance: a **generator** agent chooses its route, one round at a time, in a fresh context each time; you hand it a **lot** of two or three red rows per round, and you measure the tree after every round with the yardstick — never on the agent's word; an **evaluator** agent judges the tree once the yardstick is green, while the review and security gates read it; and the run ends with the vital gates, one commit, the archive and one PR/MR. You run **autonomously** — a red measure is fuel for the next round, not a stop — and you stop only on an alarm or when the budget is out.
 
 The workspace's `spec.md` is the single source of truth for paths, services, branch and push policy; `GOAL.md` is the source of truth for the destination and the budget. Read both first; refuse to proceed if either is missing.
 
@@ -34,9 +34,9 @@ When `/kairos:pursue-goals` drives this file — several goals, one shared tree 
 3. **The contract is locked.** `GOAL.md` and `measure.sh` are hashed at Preflight and re-hashed after every agent returns. A changed hash is an alarm, whoever changed it. If an assertion is wrong, the run stops and the user rewrites it — an agent never does. Under `delegated`, a wrong *verifier* (never the assertion) may be amended by you, through the procedure and the script of `references/autonomy.md`.
 4. **The yardstick is yours to run, and it is the only score.** After every generator round *you* run `sh {GOAL_DIR}/measure.sh` and record its lines. A `CLAIMS_DONE` you cannot reproduce is a `CONTINUE`.
 5. **Signals feed, alarms stop.** A FAIL row, a red test, a review finding, a defect the evaluator found are **signals**: written to the run files and handed to the next round. An **alarm** stops the run and ends your turn on a question: a hash mismatch; a change outside the declared `services` (`{GOAL_DIR}` aside); an invariant still FAIL on the round *after* the one that first reported it; a security finding the level stops (always High/Critical — [security-levels.md](../../docs/security-levels.md)); a security level lowered during the run; `BLOCKED` from any agent; budget out; stall. Alarms are not overridable by any token — except that `autonomy: delegated` turns the ones listed in [`references/autonomy.md`](references/autonomy.md) into a bounded, logged decision of yours, and no others.
-6. **Only the decision table launches a round.** Red rows → the next round with its lot; all green → the evaluator; evaluator FAIL → a round on its rows; alarm → nothing. A doubt of *yours* about the product — a wording, a scope, something the user might not want — is a **question to the user, never a round**: you have no product authority, and a round spends the user's budget on your opinion.
+6. **Only the decision table launches a round.** Red rows → the next round with its lot; all green → the panel (Phase 2); its list not empty → a round on that list; alarm → nothing. A doubt of *yours* about the product — a wording, a scope, something the user might not want — is a **question to the user, never a round**: you have no product authority, and a round spends the user's budget on your opinion.
 7. **A word from the user mid-round is an owner ruling.** When the user speaks while an agent runs, relay the ruling to that agent with `SendMessage` (load it with `ToolSearch` if needed) rather than killing the round, append it verbatim to `STATE.md` under `### Owner ruling ({date}, round {r})`, and hand the same reading to the next evaluator prompt. Never edit `GOAL.md` for it: a ruling that contradicts a contract row or an invariant is an alarm, not a rewrite.
-8. **Fresh context per agent, one lot per round.** Each generator round and each evaluator pass is a new `Agent` call (`subagent_type: kairos:kairos-generator` / `kairos:kairos-evaluator`), never `general-purpose`, never `isolation: worktree`, strictly sequential. Agents inherit your working directory, which *is* the run's tree, and are still passed `{WORK}` explicitly. A round works on **two or three rows you name**, never on the whole contract: a generator's cost grows with the square of its turns, and the lot is what keeps a round short. **The evaluator never receives the generator's report** — it judges the disk.
+8. **Fresh context per agent, one lot per round.** Each generator round and each evaluator pass is a new `Agent` call (`subagent_type: kairos:kairos-generator` / `kairos:kairos-evaluator`), never `general-purpose`, never `isolation: worktree`, never two that write at once — the panel's readers are the only agents that run in parallel. Agents inherit your working directory, which *is* the run's tree, and are still passed `{WORK}` explicitly. A round works on **two or three rows you name**, never on the whole contract: a generator's cost grows with the square of its turns, and the lot is what keeps a round short. **The evaluator never receives the generator's report** — it judges the disk.
 9. **You never write code, and you never edit a file outside `{GOAL_DIR}`.** You resolve, measure, delegate, gate, commit, push. `STATE.md`, `RUN.md` and `MEASURE-{r}.txt` are yours to write, with a shell heredoc or `>>`; nothing else is. A fix is a round, never an edit of yours — if you reach for `Edit` on a source file, you are in the wrong context.
 10. **The generator never commits; you commit once, at the end.** All work stays uncommitted until finalization, which is exactly what lets `/kairos:gate-tests`, `/kairos:review` and `/kairos:gate-security` read it unchanged: to them the goal is one pending change set. No checkpoint commit, no `git stash`, ever.
 11. **You do not tear the worktree down** — the teardown line is printed for the main clone (`epic_shared` only). **English only.**
@@ -178,8 +178,8 @@ First lot: {LOT}
 Preconditions (yours to confirm): {list}
 
 Each round: a fresh kairos-generator takes a lot of 2–3 red rows, codes and measures itself → I re-measure,
-check the lock and the scope, log → next lot while rows are red and budget remains. Yardstick green → one
-kairos-evaluator pass (judge rows, test audit, exploration). Then tests → review → security per service,
+check the lock and the scope, log → next lot while rows are red and budget remains. Yardstick green → kairos-evaluator, review and
+security read the tree in parallel, and their findings make one correction list. Then the full tests,
 one commit, specs, archive to goals/done/, branch security review, push ({push_mode}), PR/MR.
 I stop on an alarm and ask. Speak during a round and I relay it to the agent as an owner ruling.
 
@@ -235,20 +235,42 @@ A fix that would change a contract row, an invariant or `measure.sh` is never pr
 
 ---
 
-## Phase 2 — Judge, once the yardstick is green
+## Phase 2 — The panel, once the yardstick is green
+
+Three kinds of reader look at the same frozen tree **at the same time**: the evaluator (does the contract hold?), the review (is the code sound?) and, where the level calls for it, security. Their findings make **one** correction list. Run one after the other, a review finding used to land after a green evaluation and cost a second one.
+
+**Read `references/finalize.md` § 3.1 (b) and (c) first**: the commands, arguments, verdict keys and severity rules of the review and security gates are there, and they apply here unchanged.
+
+Spawn in **one message**, all in parallel, nothing else touching the tree meanwhile:
+
+1. the evaluator, with the prompt below;
+2. per impacted service, the review agent;
+3. per impacted service whose level is not `off`, the security agents of that level.
+
+Before spawning a gate, ask the verdict store (`kairos-verdict.sh check`, § 3.1) whether it already passed on this scope: `REUSE` → do not spawn it. The tests gate is not in the panel: the full suite runs once, in Phase 3.
 
 > **Agent prompt — evaluate goal {slug}** (`subagent_type: kairos:kairos-evaluator`)
 >
 > Judge goal `{slug}`: `GOAL_DIR={GOAL_DIR}`, `WORK={WORK}`. This is evaluation {n}. The orchestrator measured `MEASURE-{r}.txt` all-PASS; verify it, audit every test the diff adds or changes, rule on every JUDGE row against its threshold, read the diff for the invariants, and explore around each assertion for at most {an effort you set: e.g. 20 tool calls}. Run any test you check through the narrowest selector that reaches it — never the service's full suite, which is the test gate's to run. {Owner rulings from STATE.md, verbatim, when any: "Judge {row} against this reading."} {The operator brief, verbatim, when any.} {When `AMENDMENTS.md` exists: "Rule on every amendment in it."} Run git as `git -C {WORK} …`. Write `{GOAL_DIR}/EVAL-{n}.md`; change nothing else.
 
-Do not paste the generator's report into this prompt, and do not summarize it: the evaluator judges the disk.
+Do not paste the generator's report into any of these prompts, and do not summarize it: they judge the disk. Do not tell the evaluator what the gates look for either; the overlap is wanted.
 
-On return: re-check the lock and the scope (1b steps 1–2), log the row (`actor: evaluator`, `lot: —`), then:
-- `STATUS: PASS` → **Phase 3**.
-- `STATUS: FAIL` → its rows are signals. Budget left → **another round** (1a, its FAIL rows as the lot, `EVAL-{n}.md` named in the prompt); the round's measure must still be all-PASS before the evaluator runs again. Budget out → **budget-limited**, and say the yardstick was green but the judge was not.
-- `STATUS: BLOCKED`, or a FAIL on an amendment → alarm.
+**Wait for all of them** before deciding anything. Then re-check the lock and the scope (1b steps 1–2), confirm every green gate in the verdict store, log one `RUN.md` row per agent (`actor: evaluator | review:{service} | security:{service}`, `lot: —`), and build the list:
 
-The evaluator gets at most **one pass per green yardstick**: after its FAIL, the next pass happens only after a generator round. Never re-run it hoping for a kinder verdict — and never launch a round it did not call for (rule 6).
+- evaluator `FAIL` rows → on the list. `STATUS: BLOCKED`, or a FAIL on an amendment → alarm.
+- review Critical/High → on the list. Medium/Low → listed in the summary, not here.
+- security findings → by the table of [security-levels.md](../../docs/security-levels.md): stops → **alarm**; gets a correction round → on the list; listed → the summary.
+- a gate that did not run (`BLOCKED`, `SCOPE-ERROR`, unconfirmed twice) → alarm.
+
+Then:
+
+- **List empty** → **Phase 3**.
+- **List not empty, budget left** → write the gate findings, verbatim with their file and line, to `{GOAL_DIR}/GATES-{r}.md`, and go back to 1a. The list is one correction, in as many lots as its size needs (two or three items each, one service at a time), with `EVAL-{n}.md` and `GATES-{r}.md` named in the prompt. No panel between those lots.
+- **Budget out** → a blocking gate finding is an alarm; evaluator rows alone are **budget-limited**, and say the yardstick was green but the judge was not.
+
+**The next panel** runs when the measure is all-PASS again and the list was worked through. The evaluator always runs. A gate runs only where the scope moved, which the verdict store tells you; the review gets `--recheck` for a service whose own review had put a Critical or High on the list (its verdict key ends in `-recheck`). **A gate finding that survives its correction → alarm**: each gate is asked twice at most.
+
+The evaluator gets at most **one pass per green yardstick**: after its FAIL, the next pass happens only after a generator round. Never re-run it hoping for a kinder verdict — and never launch a round it, or a gate, did not call for (rule 6).
 
 ---
 
@@ -256,7 +278,7 @@ The evaluator gets at most **one pass per green yardstick**: after its FAIL, the
 
 **Read [`references/finalize.md`](references/finalize.md) in full before the first gate**, and again if your context was compacted since: it holds every command of this phase, and the order is deliberate — gates first, commit second, archive last, push last of all. In short:
 
-1. **Gates per impacted service**, each once, **each in a dedicated agent** — never in your own context — and each green verdict confirmed in the verdict store before its receipt (F32; the commands are in `references/finalize.md`): tests (`/kairos:gate-tests … --story goal-{slug}`, `--worktree-id {slug}` under `epic_shared`), review (`kairos-diff.sh` token → `/kairos:review` or the service's `review_command` → receipt `kairos-agent`), security at the level `kairos-security.sh` resolves (`/kairos:gate-security`, plus `/kairos:gate-security-deep` from `elevated` → receipt; **High/Critical is an alarm at every level**). A red test or a Critical/High review finding is a signal for one extra round when a round remains.
+1. **Gates per impacted service**, **each in a dedicated agent** — never in your own context — and each green verdict confirmed in the verdict store before its receipt (F32; the commands are in `references/finalize.md`). Review and security already passed in the panel: here they are confirmed on the final scope and get their receipts, and run again only if that scope moved. The tests run here: tests (`/kairos:gate-tests … --story goal-{slug}`, `--worktree-id {slug}` under `epic_shared`), review (`kairos-diff.sh` token → `/kairos:review` or the service's `review_command` → receipt `kairos-agent`), security at the level `kairos-security.sh` resolves (`/kairos:gate-security`, plus `/kairos:gate-security-deep` from `elevated` → receipt; **High/Critical is an alarm at every level**). A red test is a signal for one extra round when a round remains; the panel then runs again on what moved.
 2. **Source commit** — `git add` of the impacted paths and `{GOAL_DIR}`, never `-A`; hold `SRC_SHA`.
 3. **Documentation and close** — each impacted service's `docs_command`, as `kairos-docs.sh resolve` names it (default `/kairos:docs-update`), then `kairos-docs.sh check`; `status: achieved` in `GOAL.md`, `run_status: achieved` in `STATE.md`; **archive**: `git -C {WORK} mv {GOAL_DIR} {pm}/goals/done/{slug}`; `pm_derive_command` when the spec declares one; the docs commit.
 4. **Branch security review (stage 2)** — the whole branch, `kairos-diff.sh {WORK} --branch origin/HEAD --names` for the token, the built-in `security-review` skill delegated to a `general-purpose` agent, receipt `--mechanism native-skill`. No hook will remind you: this step is the only place it happens.
@@ -309,11 +331,11 @@ Always prefer **stopping and asking** over silently working around.
 - [ ] `spec.md` and `GOAL.md` were read first; every override was printed; neither file was edited by the run except `status: achieved` at the very end.
 - [ ] Preflight verified the tree for the effective mode and refused rather than repaired; the run plan was the only routine prompt.
 - [ ] `GOAL.md` and `measure.sh` were hashed at Preflight and re-hashed after every agent; the measure after every round was **mine**, and every `MEASURE-{r}.txt`, `RUN.md` row and `STATE.md` frontmatter is on disk.
-- [ ] Every round had a lot of two or three named rows; every generator round and every evaluator pass was a fresh agent; the evaluator never saw a generator report; it ran only on a green yardstick, at most once per green; no round was launched that the decision table did not call for.
+- [ ] Every round had a lot of two or three named rows; every generator round and every evaluator pass was a fresh agent; the evaluator never saw a generator report; the panel ran only on a green yardstick, at most once per green, and I waited for all of it before deciding; no round was launched that the decision table did not call for.
 - [ ] Every word from the user during a round was relayed as an owner ruling, written to `STATE.md`, and handed to the next evaluator; `GOAL.md` was never edited for it.
 - [ ] No agent committed, stashed, pushed or touched the lock; no file outside the declared services and `{GOAL_DIR}` was staged; I wrote no code.
 - [ ] Every alarm ended my turn on a question; no fix touching a contract row, an invariant or `measure.sh` was proposed as `go`.
-- [ ] Finalization ran every gate once per service with its receipt and token; a High/Critical security finding never became a signal; the commit named the impacted paths, never `-A`; the goal directory was archived under `goals/done/` in the docs commit; the branch security review ran before the push with a minted token.
+- [ ] Every gate has, per service, a verdict confirmed on the **final** scope, a receipt and a fresh token; a High/Critical security finding never became a signal; the commit named the impacted paths, never `-A`; the goal directory was archived under `goals/done/` in the docs commit; the branch security review ran before the push with a minted token.
 - [ ] Under `delegated`: every decision was written to `STATE.md` when taken; every amendment passed `kairos-amendment.sh check` against the original lock and was ruled on by the evaluator; no row marked alarm was decided by me.
 - [ ] `push_mode` was honoured; nothing auto-merged; teardown printed only under `epic_shared`, never run; no token total was claimed.
 - [ ] Output, commit messages and run files are in English.

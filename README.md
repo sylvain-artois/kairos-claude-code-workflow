@@ -106,7 +106,7 @@ Turn it on by re-running `/kairos:init` — it asks once, and only when `gh` is 
 | [`/kairos:implement-wave`](skills/implement-wave/SKILL.md) | Run an explicit list of stories — crossing epics on purpose — as one unit: one worktree, one branch, one PR |
 | [`/kairos:close-story`](skills/close-story/SKILL.md) | Test → QA → review → commit → push/PR → archive |
 | [`/kairos:create-goal`](skills/create-goal/SKILL.md) | Turn an objective into `GOAL.md` (contract, invariants, terrain) and `measure.sh`, the yardstick, verified red on the current code |
-| [`/kairos:pursue-goal`](skills/pursue-goal/SKILL.md) | Pursue a goal in rounds of a fresh generator, re-measured after each; one evaluator pass on green; then the gates, one commit, one PR |
+| [`/kairos:pursue-goal`](skills/pursue-goal/SKILL.md) | Pursue a goal in rounds of a fresh generator, re-measured after each; on green, evaluator, review and security in parallel; then tests, one commit, one PR |
 | [`/kairos:pursue-goals`](skills/pursue-goals/SKILL.md) | Chain several goals — one shared tree and branch, each goal pursued and archived in turn, one branch review, one push, one PR |
 | [`/kairos:create-test-plan`](skills/create-test-plan/SKILL.md) | Generate a runnable QA test plan for a service |
 | [`/kairos:qa`](skills/qa/SKILL.md) | Execute a service's test plans, report pass/fail |

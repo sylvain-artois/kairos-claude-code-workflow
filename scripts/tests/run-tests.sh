@@ -1026,6 +1026,26 @@ redo; sed -i.bak '/^check I1/d' "$GX/measure.sh";          chk "a dropped invari
 redo; sed -i.bak 's/^check C1/judge C1/' "$GX/measure.sh"; chk "a check turned into a judge → refused" "$(am)" "REF"
 redo; printf '## A1\n## A2\n## A3\n' > "$GX/AMENDMENTS.md"; chk "a third amendment          → refused" "$(am)" "REF"
 
+# ================================================================ 19. the panel's scope
+printf '\n\033[1m19. A goal'"'"'s own notes do not move the scope under a verdict\033[0m\n'
+
+Y="$BASE/panel"; mk_workspace "$Y"; mkdir -p "$Y/pm/goals/g"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n' > "$Y/spec.md"
+echo old > "$Y/pm/goals/g/STATE.md"; git -C "$Y" add -A; git -C "$Y" commit -qm base
+echo code > "$Y/app.py"; echo 'the contract' > "$Y/pm/goals/g/GOAL.md"
+sdig() { sh "$DIFF" "$Y" . --names --no-token | sed -n 's/^SCOPE-SCOPED-DIGEST: //p'; }
+fdig() { sh "$DIFF" "$Y" . --names --no-token | sed -n 's/^SCOPE-DIGEST: //p'; }
+S0=$(sdig); F0=$(fdig)
+echo NOTE-STATE >> "$Y/pm/goals/g/STATE.md"; mkdir -p "$Y/.playwright-mcp"; echo x > "$Y/.playwright-mcp/a.png"
+for f in EVAL-1.md GATES-2.md MEASURE-3.txt RUN.md AMENDMENTS.md; do echo NOTE-NEW > "$Y/pm/goals/g/$f"; done
+chk "run files leave the scoped digest alone" "$(sdig)" "$S0"
+chk "…and move the full-tree one, which the commit gate reads" "$([ "$(fdig)" != "$F0" ] && echo moved)" "moved"
+FULL=$(sh "$DIFF" "$Y" . --no-token)
+chk "run files are not in the review's diff" "$(printf '%s\n' "$FULL" | grep -c 'NOTE-')" "0"
+chk "…the code and the contract are     " "$(printf '%s\n' "$FULL" | grep -cE '^\+(code|the contract)$')" "2"
+echo more >> "$Y/app.py"
+chk "code still moves the scoped digest " "$([ "$(sdig)" != "$S0" ] && echo moved)" "moved"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

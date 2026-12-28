@@ -1,10 +1,17 @@
 # `pursue-goal` — Phase 3, finalize
 
-Read by the orchestrator when the evaluator has returned `PASS`. The tree still holds the whole goal **uncommitted**, which is the scope every gate below reads. `IMPACTED` = the services in `SERVICES` whose path has a change (`git -C {WORK} status --porcelain -- {path}`). Every cardinal rule of `SKILL.md` still applies: you resolve, delegate, gate, commit, push — you fix nothing yourself, and a product doubt is a question, never a round.
+Read by the orchestrator before the panel (§ 3.1 b and c hold its gate commands) and again when the panel's list is empty. The tree still holds the whole goal **uncommitted**, which is the scope every gate below reads. `IMPACTED` = the services in `SERVICES` whose path has a change (`git -C {WORK} status --porcelain -- {path}`). Every cardinal rule of `SKILL.md` still applies: you resolve, delegate, gate, commit, push — you fix nothing yourself, and a product doubt is a question, never a round.
 
 The order is deliberate: **gates first, commit second, archive last, push last of all.**
 
 ## 3.1 — Gates, per impacted service
+
+**Where each gate runs.** Review and security run in the panel (`SKILL.md` Phase 2), beside the evaluator, by the rules of (b) and (c) below. When you come back here to finalize, run the tests (a), then for each of the two others:
+
+1. `kairos-diff.sh {WORK} {service.path}` — a **fresh** `SCOPE-TOKEN` and the current `SCOPE-SCOPED-DIGEST`. The panel's token is stale: it is tied to the whole tree, and `EVAL-{n}.md` was written since. The scoped digest leaves run files out, so it is not.
+2. `kairos-verdict.sh check …` on that digest, under the key of the pass that was green (`review-{effort}`, or `review-{effort}-recheck` after a correction). `REUSE` → write the receipt with the fresh token. `RUN` → the code moved after the verdict: run that gate now.
+
+A receipt therefore always speaks of the final scope. Never write one from memory of the panel.
 
 **Each gate runs in a dedicated agent** (F32): spawn it with the `Agent` tool (`subagent_type: general-purpose`), its prompt being exactly "From `{WORK}`, invoke the Skill `kairos:{gate}` with args `{the args below}` and follow it. Change nothing: no edit, no stage, no commit." — the skill loads inline in that agent's fresh context. Never load a gate skill in your own context. **1 service → one agent; ≥ 2 → all agents of one gate in parallel**, in one message.
 
@@ -19,7 +26,7 @@ The order is deliberate: **gates first, commit second, archive last, push last o
   ```bash
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh" {WORK} {service.path}
   ```
-  then `/kairos:review {service.path} --from {WORK} --story goal-{slug}` (or the service's `review_command` per the [review contract](../../../docs/review-contract.md); `skip` opts out). Critical/High findings → a **signal** when a round remains (same `GATES-{r}.md`; the next round is told to fix exactly those, then this phase runs again — once); with no round left → alarm. Medium/Low → listed in the summary, never fixed here. Green **and confirmed** for every service → the receipt:
+  then `/kairos:review {service.path} --from {WORK} --story goal-{slug}` (or the service's `review_command` per the [review contract](../../../docs/review-contract.md); `skip` opts out). Critical/High findings → a **signal** when a round remains (`GATES-{r}.md`; the correction round is told to fix exactly those, then this gate runs once more, with `--recheck`); with no round left, or still there → alarm. Medium/Low → listed in the summary, never fixed here. Green **and confirmed** for every service → the receipt:
   ```bash
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-gate-receipt.sh" --write --gate review \
      --mechanism kairos-agent --scope-token {SCOPE-TOKEN} --tree {WORK} --story goal-{slug} --services "{IMPACTED}"
@@ -29,9 +36,9 @@ The order is deliberate: **gates first, commit second, archive last, push last o
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level   {WORK} {service.path} {GOAL_DIR}/GOAL.md   # off | standard | elevated | hardened
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" lowered {WORK} {service.path} HEAD                 # LOWERED → alarm
   ```
-  `ERROR` from either → alarm. Services at `off` are out of this gate; all of them `off` → record `--skipped "no service opted in"`. Else, in parallel, one dedicated agent each: `/kairos:gate-security {WORK} {service.path, or omit for the whole tree}` with `goal-{slug}` named as the story in the agent's brief; from `elevated`, `/kairos:gate-security-deep {service.path} --from {WORK} --level {level} --lens families --story goal-{slug}`; under `hardened`, the same again with `--lens attacker`. The added passes confirm under the keys `security-{level}-families` and `security-{level}-attacker`; `BLOCKED` from either → alarm. Then apply the table of [security-levels.md](../../../docs/security-levels.md) to all their findings together: **any High or Critical → alarm** (never a signal, never a commit); what the level sends to a correction round → a **signal** when a round remains (`GATES-{r}.md`, once per run, then this phase again); under `autonomy: delegated`, a High or Critical whose fix is clear gets that one round too ([autonomy.md](autonomy.md)); what it still stops after that, or with no round left → alarm; the rest → listed, continue; `SCOPE-ERROR`, no token, or a clean report the store does not confirm → the gate did not run → alarm. Receipt: `--gate security --mechanism kairos-agent --scope-token {from the report} --tree {WORK} --story goal-{slug} --services "{opted-in}"`.
+  `ERROR` from either → alarm. Services at `off` are out of this gate; all of them `off` → record `--skipped "no service opted in"`. Else, in parallel, one dedicated agent each: `/kairos:gate-security {WORK} {service.path, or omit for the whole tree}` with `goal-{slug}` named as the story in the agent's brief; from `elevated`, `/kairos:gate-security-deep {service.path} --from {WORK} --level {level} --lens families --story goal-{slug}`; under `hardened`, the same again with `--lens attacker`. The added passes confirm under the keys `security-{level}-families` and `security-{level}-attacker`; `BLOCKED` from either → alarm. Then apply the table of [security-levels.md](../../../docs/security-levels.md) to all their findings together: **any High or Critical → alarm** (never a signal, never a commit); what the level sends to a correction round → a **signal** when a round remains (`GATES-{r}.md`, once per run, then these passes again); under `autonomy: delegated`, a High or Critical whose fix is clear gets that one round too ([autonomy.md](autonomy.md)); what it still stops after that, or with no round left → alarm; the rest → listed, continue; `SCOPE-ERROR`, no token, or a clean report the store does not confirm → the gate did not run → alarm. Receipt: `--gate security --mechanism kairos-agent --scope-token {from the report} --tree {WORK} --story goal-{slug} --services "{opted-in}"`.
 
-Never write a `passed` receipt without a token, never on an unconfirmed green, never stand in for a gate that did not run ([why](../../../docs/review-contract.md)). Every gate is asked once per finalization; the one retry is the extra round above.
+Never write a `passed` receipt without a token, never on an unconfirmed green, never stand in for a gate that did not run ([why](../../../docs/review-contract.md)). Every gate is asked once, plus once after a correction round. A red test sends the run back to a round, then through the panel for what moved.
 
 ## 3.2 — Source commit
 

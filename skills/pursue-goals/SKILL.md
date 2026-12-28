@@ -138,7 +138,7 @@ Autonomy: {effective autonomy}{delegated: " — up to 3 extra rounds and one piv
 {Operator brief: verbatim, when any}
 
 Each goal runs exactly as /kairos:pursue-goal says (rounds of a fresh generator on lots of 2–3 rows,
-my measure after each, one evaluator pass on green, then its gates and its own commits + archive),
+my measure after each; on green, evaluator, review and security in parallel; then tests and its own commits + archive),
 with push, PR and branch security review deferred to the end of the chain. Any alarm or soft stop
 (budget, stall) stops the whole chain and I ask{delegated: " — except a soft stop, which parks the goal"}. After the last goal: branch security review, one
 push ({push_mode}), one PR/MR covering every goal.
