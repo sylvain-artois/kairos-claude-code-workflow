@@ -428,4 +428,15 @@ branche du clone qui tourne partout.
 3. **`hardened` arrête le run sur un Medium** : voulu, ou un round de correction suffit ?
 4. **Le rappel après commit, muet par défaut** : pour tout le monde, ou seulement hors run ?
 
+**Tranché le 2026-12-28** par l'opérateur :
+
+1. Diátaxis, une page par domaine : **oui**.
+2. Archive allégée : **accord** sur la proposition du §5, pas encore implémentée.
+3. `hardened` et Medium : un round de correction si le correctif est clair, arrêt s'il reste ; arrêt
+   immédiat sans correctif clair.
+4. Rappel muet par défaut : **pour tout le monde**.
+
+Les §2, §3, §4, §6 et §7 sont implémentés sur `feature/docs-security-autonomy` (253 tests verts), non
+mergés et **jamais éprouvés sur un vrai run**. Restent le §5, le §8 (Best of N) et le §9 (cloud).
+
 Une fois tranché : une note de backlog par sujet, à partir de C46.
