@@ -1,10 +1,11 @@
 # `telemetry/` — mesurer Kairos sur des runs réels
 
-Trois choses vivent ici, et une seule est versionnée.
+Quatre choses vivent ici, et deux sont versionnées.
 
 | | Quoi | Régime |
 |---|---|---|
 | `analyze_telemetry.py` | Dépouille une capture brute en CSV plats | **versionné** |
+| `replay-sandbox.sh` | Rejoue un goal fermé dans un dépôt neuf, sans accès à sa solution ([C45](../v2/backlog/C45-comparatif-par-rejeu.md)) | **versionné** |
 | `analysis_YYYYMMDD<lettre>/` | Les CSV d'une capture | **non versionné** — archive compressée hors git |
 | `reports/` | Les rapports rédigés à partir des CSV | **non versionné** |
 
