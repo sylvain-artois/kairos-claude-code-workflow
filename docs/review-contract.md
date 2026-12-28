@@ -197,6 +197,8 @@ Three properties decide how `/kairos:close-story` reads it:
 - **`High` is the top level. There is no `Critical`.** The gate must fire on `High`.
 - **It reports `High` and `Medium` only, by design.** A short report is the expected output, not a broken run.
 
+From `security_level: elevated` up, `/kairos:gate-security-deep` runs beside it and answers to **§1's headers** (`## High`, …), with a confidence and a `Fix:` field per finding. What each level stops: [security-levels.md](security-levels.md).
+
 ### 7.1 — The amendment: analysis is Anthropic's, scope is Kairos's
 
 This section used to say, flatly, *"Kairos does not reimplement security analysis"*, and it wrapped the built-in `security-review` skill to honour that. The rule was right and the implementation was not: **the built-in skill never once reviewed story code produced by Kairos.** It scopes itself with `git diff origin/HEAD...`, and Kairos gates *before* committing — so on an epic branch with no commits, the merge base is HEAD and that scope is empty **by construction**. Not intermittently: always, for the first story of every epic. A contract protecting a mechanism that never fired protects nothing.

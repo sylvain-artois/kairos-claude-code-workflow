@@ -857,6 +857,46 @@ chk "and the push log says so      " "$(payload "git -C $QW push" "$QW" | sh "$R
 git -C "$QW" checkout -q -b feature/docs origin/main; mkdir -p "$QW/pm"; echo m > "$QW/pm/m.md"; qc "docs: only"
 chk "a docs-only branch            → never owed" "$(qsay on)/$(qpush)" "0/0"
 
+# ================================================================ 16. security levels
+printf '\n\033[1m16. A goal raises the security level, and nothing lowers it in silence\033[0m\n'
+
+SEC="$ROOT/scripts/kairos-security.sh"
+V="$BASE/sec"; mk_workspace "$V"; mkdir -p "$V/api"
+svc() { printf -- '- **name**: api\n%s' "$1" > "$V/api/spec.md"; }
+lvl() { sh "$SEC" level "$V" "$@" 2>&1; }
+goal() { printf -- '- **slug**: g\n- **security_level**: %s      # note\n' "$1" > "$V/GOAL.md"; }
+
+svc ''
+chk "no security_review             → off" "$(lvl api)" "off"
+chk "a service with no spec at all  → off" "$(lvl nope)" "off"
+svc '- **security_review**: true
+'
+chk "opted in, no level             → standard" "$(lvl api/)" "standard"
+svc '- **security_review**: true
+- **security_level**: elevated
+'
+chk "declared level                 → elevated" "$(lvl ./api)" "elevated"
+goal hardened; chk "a goal raises it               → hardened" "$(lvl api "$V/GOAL.md")" "hardened"
+goal standard; chk "a goal cannot lower it         → elevated" "$(lvl api "$V/GOAL.md")" "elevated"
+goal inherit;  chk "inherit                        → elevated" "$(lvl api "$V/GOAL.md")" "elevated"
+chk "a goal raises an opted-out one → hardened" "$(goal hardened; lvl nope "$V/GOAL.md")" "hardened"
+goal strict;   chk "unknown goal level             → ERROR" "$(lvl api "$V/GOAL.md" | cut -c1-6)" "ERROR:"
+git -C "$V" add -A; git -C "$V" commit -qm lvl
+low() { sh "$SEC" lowered "$V" api HEAD 2>&1; }
+chk "untouched                      → ok" "$(low)" "ok"
+svc '- **security_review**: false
+- **security_level**: elevated
+'
+chk "review switched off in the run → LOWERED" "$(low)" "LOWERED: elevated -> off"
+svc '- **security_review**: true
+- **security_level**: hardened
+'
+chk "raised in the run              → ok" "$(low)" "ok"
+svc '- **security_review**: true
+- **security_level**: paranoid
+'
+chk "unknown service level          → ERROR, not standard" "$(lvl api | cut -c1-6)" "ERROR:"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

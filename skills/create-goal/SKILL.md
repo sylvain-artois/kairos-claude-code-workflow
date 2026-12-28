@@ -81,6 +81,7 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 - **status**: draft                 # draft | ready | achieved | abandoned — the run's own state lives in STATE.md
 - **services**: api, dashboard      # names from the services table; the run may touch nothing else
 - **budget**: rounds 6 · stall 2          # rounds of 2–3 contract rows each; there is no token budget — the harness reports none
+- **security_level**: inherit      # inherit | standard | elevated | hardened — raises the services' level for this goal, never lowers it
 - **serves**: {ids or "none"}       # the project's own requirement ids — Kairos never interprets them
 - **source**: {pm}/prds/{slug}.md | none
 - **created**: {date}
@@ -114,6 +115,8 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 **Writing an assertion that survives many rounds** (the shape every goal-mode tool converges on): *one end state* + *the evidence that proves it* + *the constraint that must hold on the way*. "Sign-in lands on `/`, verified by the probe returning 302 → `/`, while `autoSignIn` stays `false`" — not "sign-in works better". Prefer `grep` and `probe` to `test` when they capture the same fact: those rows are entirely the user's, whereas a `test` row's test will be written by the generator during the run and audited afterwards. Order the rows **cheapest first**: the agent measures after every change, and a slow row measured last still gets measured.
 
 A `judge` row is reserved for what is not mechanically decidable — tone, layout, respect of an architecture decision. It always carries a threshold. "The UX is better" is refused; "every onboarding step uses the formal register and no step greets the user by first name — threshold: zero exceptions" is a judge row.
+
+**Security.** Resolve the level that will apply, per service: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level . {service.path}`. When the goal touches sign-in, rights, payments, uploads, tenant data, or an address a user supplies, propose raising `security_level` in `GOAL.md` and say why in one sentence; the user decides. From `elevated` up, propose one to three security **invariants** with a mechanical check — "every route this goal adds answers 401 without a session" (a probe, or a test that walks the routes), "a user-supplied address cannot reach a private one" (a test). An invariant is measured after every round, a review once at the end. They follow the same rules as any row: observable, and an invariant that is red today is a precondition. Levels: [security-levels.md](../../docs/security-levels.md).
 
 **Size.** `/kairos:pursue-goal` hands the generator two or three rows per round, grouped by the service their verifier runs against, so a goal of six rows over two services is three or four rounds, not one — set `rounds` to about twice the number of row groups. Beyond eight contract rows, or when the rows do not share an objective, propose two goals.
 
@@ -223,6 +226,7 @@ Next — under in_place or off:
 - [ ] `measure.sh` ran on the current code: every `C*` FAIL, every `I*` PASS, no `rc=127`; the output was shown to the user, and every FAIL's evidence names the expected absence, not a probe misreading.
 - [ ] Every row that reads today's data for comparison had that reading proven alone — full, plausible, no unmapped value.
 - [ ] Rows are ordered cheapest first and print their duration; probes use `$BASE`, confirmed as the served origin; every other endpoint is a `MEASURE_*`-overridable preamble variable, no literal port in a row; fixed-container test commands were flagged for worktree runs.
+- [ ] The security level was resolved; at `elevated` or above, security invariants were proposed.
 - [ ] Every assertion's words and its verifier cover the same scope; `rounds` was set from the number of row groups.
 - [ ] `status: ready` only with an empty `## Open Questions`.
 - [ ] No story was created, no PRD modified, no code touched. English throughout.

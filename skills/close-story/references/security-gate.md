@@ -7,7 +7,18 @@
 
 Runs **after** the Phase 2 gates and **before** any commit, so a finding still has a clean remediation path. Kairos does not reimplement security **analysis**: both stages below run Anthropic's prompt. Kairos owns only the **scope**, which is the one part that — measured, not supposed — cannot work here otherwise.
 
-Trigger: `OPTED_IN` = the services in `IMPACTED` whose per-service spec sets `security_review: true`.
+Trigger: `OPTED_IN` = the services in `IMPACTED` whose level is not `off`, as `kairos-security.sh level {WORK} {service.path}` prints it. The script reads `security_review` and `security_level`; an unknown value is an `ERROR`, never a weaker level.
+
+### The added passes, from `elevated`
+
+Beside `/kairos:gate-security`, in parallel, one dedicated agent each:
+
+```
+/kairos:gate-security-deep {service.path} --from {WORK} --level {level} --lens families --story STORY-{NNN}
+/kairos:gate-security-deep {service.path} --from {WORK} --level hardened --lens attacker --story STORY-{NNN}   # hardened only
+```
+
+Confirm each clean report in the verdict store under `security-{level}-{lens}`. `BLOCKED` is the gate not running: same treatment as a missing token. Which finding stops, and which is listed, is the table of [security-levels.md](../../../docs/security-levels.md). Interactively, present a Medium marked `Fix: clear` with its fix. In a per-story subagent, a Medium under `hardened` returns `BLOCKED: {finding}`. One `security` receipt covers all the passes, written only once every one of them is clear.
 
 - **`OPTED_IN` empty → skip this phase entirely.** No log line, no prompt.
 - **Every opted-in service has an empty scoped diff → skip too.**
@@ -59,7 +70,7 @@ The push is where code leaves the machine, and it is the moment `origin/HEAD...`
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh" {WORK} --branch origin/HEAD --names
 ```
 
-`SCOPE-ERROR` (typically `origin/HEAD` unset) or `SCOPE-EMPTY` (nothing committed past the base) → the pass has nothing it can prove it covered: fix the base, or record `--skipped` with that reason. Otherwise hold its `SCOPE-TOKEN`, run Anthropic's built-in `security-review` skill from `{WORK}`, apply the same severity gate as stage 1, then:
+`SCOPE-ERROR` (typically `origin/HEAD` unset) or `SCOPE-EMPTY` (nothing committed past the base) → the pass has nothing it can prove it covered: fix the base, or record `--skipped` with that reason. Otherwise hold its `SCOPE-TOKEN`, run Anthropic's built-in `security-review` skill from `{WORK}`, apply the same severity gate as stage 1 (a Medium stops the push when an impacted service is `hardened`), then:
 
 ```bash
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-gate-receipt.sh" --write --gate security \

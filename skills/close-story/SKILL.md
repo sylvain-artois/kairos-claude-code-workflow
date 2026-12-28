@@ -100,7 +100,7 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 
 **After** the Phase 2 gates, **before** any commit.
 
-`OPTED_IN` = services in `IMPACTED` with `security_review: true`. Empty, or empty diff for all → **skip the phase and record the skip** (`--skipped`), never pass it over silently.
+`OPTED_IN` = services in `IMPACTED` whose level is not `off`: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level {WORK} {path}` (`ERROR`, or `lowered {WORK} {path} HEAD` answering `LOWERED` → **stop and ask**). Empty, or empty diff for all → **skip the phase and record the skip** (`--skipped`), never pass it over silently.
 
 ### Stage 1 — this story, before the commit
 
@@ -108,12 +108,12 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 /kairos:gate-security {WORK} {opted-in path, or omit for the whole tree}
 ```
 
-Spawned as a dedicated agent (Phase 2 rule). It scopes itself via `kairos-diff.sh` (staged, unstaged **and untracked**) and ends with a `SCOPE-TOKEN`.
+Spawned as a dedicated agent (Phase 2 rule). **From `elevated`, `/kairos:gate-security-deep` runs beside it** ([args, per level](references/security-gate.md)). It scopes itself via `kairos-diff.sh` (staged, unstaged **and untracked**) and ends with a `SCOPE-TOKEN`.
 
 **Attribute** findings by the file cited, **drop those outside `OPTED_IN` paths**, **read `* Severity:` fields, not headers** (no `## High` section, no Critical):
 
 - **Any High (or Critical) → stop and ask.** Do NOT commit; story stays `in_progress`.
-- **Medium / Low only → list them and prompt** before continuing.  · **Clean → continue.**
+- **Medium / Low only → list them and prompt** before continuing. Subagent: `hardened` + Medium → `BLOCKED`.  · **Clean → continue.**
 - **`SCOPE-ERROR`, skill unavailable, or no token → the gate did not run.** Interactive → **stop and ask**. Non-interactive (subagent of an epic/wave run) → return `BLOCKED: security gate could not run — {reason}` **without committing**.
 - **Never substitute your own pass for the skill** — a false green, and futile: no token, no receipt ([review contract §7](../../docs/review-contract.md)).
 

@@ -24,7 +24,12 @@ The order is deliberate: **gates first, commit second, archive last, push last o
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-gate-receipt.sh" --write --gate review \
      --mechanism kairos-agent --scope-token {SCOPE-TOKEN} --tree {WORK} --story goal-{slug} --services "{IMPACTED}"
   ```
-- **(c) Security (stage 1, the pending diff)** — services in `IMPACTED` with `security_review: true`; none → record `--skipped "no service opted in"`. Else `/kairos:gate-security {WORK} {opted-in path, or omit for the whole tree}` with `goal-{slug}` named as the story in the agent's brief; read `* Severity:` fields; **any High or Critical → alarm** (never a signal, never a commit); Medium/Low → listed, continue; `SCOPE-ERROR`, no token, or a clean report the store does not confirm → the gate did not run → alarm. Receipt: `--gate security --mechanism kairos-agent --scope-token {from the report} --tree {WORK} --story goal-{slug} --services "{opted-in}"`.
+- **(c) Security (stage 1, the pending diff)** — the level first, per impacted service, never read by eye:
+  ```bash
+  sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level   {WORK} {service.path} {GOAL_DIR}/GOAL.md   # off | standard | elevated | hardened
+  sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" lowered {WORK} {service.path} HEAD                 # LOWERED → alarm
+  ```
+  `ERROR` from either → alarm. Services at `off` are out of this gate; all of them `off` → record `--skipped "no service opted in"`. Else, in parallel, one dedicated agent each: `/kairos:gate-security {WORK} {service.path, or omit for the whole tree}` with `goal-{slug}` named as the story in the agent's brief; from `elevated`, `/kairos:gate-security-deep {service.path} --from {WORK} --level {level} --lens families --story goal-{slug}`; under `hardened`, the same again with `--lens attacker`. The added passes confirm under the keys `security-{level}-families` and `security-{level}-attacker`; `BLOCKED` from either → alarm. Then apply the table of [security-levels.md](../../../docs/security-levels.md) to all their findings together: **any High or Critical → alarm** (never a signal, never a commit); what the level sends to a correction round → a **signal** when a round remains (`GATES-{r}.md`, once per run, then this phase again); what it still stops after that, or with no round left → alarm; the rest → listed, continue; `SCOPE-ERROR`, no token, or a clean report the store does not confirm → the gate did not run → alarm. Receipt: `--gate security --mechanism kairos-agent --scope-token {from the report} --tree {WORK} --story goal-{slug} --services "{opted-in}"`.
 
 Never write a `passed` receipt without a token, never on an unconfirmed green, never stand in for a gate that did not run ([why](../../../docs/review-contract.md)). Every gate is asked once per finalization; the one retry is the extra round above.
 
@@ -57,7 +62,7 @@ Goal: {pm}/goals/{slug}/GOAL.md — contract {m}/{m}, invariants {j}/{j}, {e} ev
 
 ## 3.4 — Branch security review (stage 2), before the push
 
-Stage 1 read the pending diff; stage 2 reads the **whole branch**, which is finally the right scope now that everything is committed. Skip when no service in `IMPACTED` declares `security_review: true`, and record the skip rather than passing over it silently.
+Stage 1 read the pending diff; stage 2 reads the **whole branch**, which is finally the right scope now that everything is committed. Skip when every service in `IMPACTED` is at level `off` (§ 3.1 c), and record the skip rather than passing over it silently.
 
 Otherwise, **mint the scope token yourself first** — the native skill cannot quote one, and a receipt without it is refused:
 
@@ -71,7 +76,7 @@ Hold its `SCOPE-TOKEN`. `SCOPE-ERROR` (usually `origin/HEAD` unset: `git -C {WOR
 >
 > Run the built-in `security-review` skill from `{WORK}` over the branch diff (`origin/HEAD...`). Report findings with their `* Severity:` fields, each citing the file it was found in. Exclude tests-only files, documentation and `{pm}/`. Change nothing: no edit, no commit, no push.
 
-**Any High or Critical stops the push** — an alarm, with the finding quoted; a fix, if the user says `go`, is one more generator round on the file(s) cited, then 3.1–3.4 again, once. Medium/Low → listed in the summary. Then the receipt:
+**Any High or Critical stops the push** — and any Medium when an impacted service is `hardened` — an alarm, with the finding quoted; a fix, if the user says `go`, is one more generator round on the file(s) cited, then 3.1–3.4 again, once. Medium/Low → listed in the summary. Then the receipt:
 
 ```bash
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-gate-receipt.sh" --write --gate security --mechanism native-skill --scope-token {SCOPE-TOKEN} --tree {WORK}
