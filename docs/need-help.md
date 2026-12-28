@@ -8,7 +8,7 @@ Everything below comes from measurement: real runs on real projects, with the fu
 
 ### Nothing runs the tests but me
 
-There is **no CI** on this repository. `scripts/tests/run-tests.sh` (140 assertions over the gate scripts and the blocks injected into the skills) runs only when someone remembers to run it. And this repository is its own marketplace: whatever reaches `main` is what every user's next `/plugin update` installs. The only thing standing between a regression and your machine is one person's discipline. This is the most important item on this page, and the cheapest to fix.
+There is **no CI** on this repository. `scripts/tests/run-tests.sh` (more than 200 assertions over the gate scripts and the blocks injected into the skills) runs only when someone remembers to run it. And this repository is its own marketplace: whatever reaches `main` is what every user's next `/plugin update` installs. The only thing standing between a regression and your machine is one person's discipline. This is the most important item on this page, and the cheapest to fix.
 
 ### Gates are tested by paying for real runs
 
@@ -40,6 +40,7 @@ When a skill describes a command instead of giving it, the agent writes its own,
 ### Unattended runs stop on things a person would wave through
 
 - A blocked story ends the orchestrator's turn on a question. This is on purpose: an earlier version fixed its own blocked stories and once rewrote an acceptance criterion to match the code. The cost is that a run with nobody watching simply stops. An explicit, opt-in "fix once" mode is designed but not written, and the no-user case has not been measured since the fix.
+- The goal flow now has an opt-in answer, `autonomy: delegated` ([goals.md](goals.md)). It has not been through a real run, and the story flow has nothing like it.
 - Claude Code's auto-mode classifier refuses a container-isolated test command until you add an `allow` rule, so the test gate blocks at the exact moment test isolation is done right. [permissions.md](permissions.md) lists the rules; Kairos does not propose them for you yet.
 - If your project regenerates files from story statuses and tests their freshness, the tests go red until the derive command has run. It runs after the test gate, not before.
 
@@ -60,6 +61,8 @@ The [goal flow](goals.md) has run twice on real projects. Both runs shaped 2.0, 
 - **Build identity.** An end-to-end row can measure an app built from another checkout. Nothing in `measure.sh` checks which build it is talking to.
 - **Lot sizing** counts rows. A row that builds a whole new screen costs double and should be a lot of its own.
 - **The evaluator is not calibrated.** No few-shot examples yet, taken from reviewed `EVAL-*.md` files. Out of the box, a model is a lenient judge.
+- **The parallel readers are not measured.** Evaluator, review and security now read the tree at the same time. It should save a second evaluation; whether it does, and what it costs when the evaluator fails anyway, is unknown.
+- **Nobody has shown that a higher `security_level` finds more.** It needs a fixture with planted defects, one per family, and a run at each level.
 - **No comparison with Claude Code's native `/goal`.** Same `GOAL.md`, native loop against Kairos, in tokens per contract row: not done.
 
 ## 2. Where you can help

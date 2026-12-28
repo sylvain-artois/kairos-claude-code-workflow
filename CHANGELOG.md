@@ -5,6 +5,47 @@ All notable changes to Kairos are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Nothing here has been through a real run yet. Defaults keep the behavior of 2.3.0, except
+where **Changed** says otherwise.
+
+### Added
+
+- **Documentation in pages, and `docs_command`.** A service's documentation can live in one
+  reference page per domain, under `docs_dir`, with `spec.md` as their index. After each
+  source commit the flows run the service's `docs_command`: `/kairos:docs-update` by default,
+  or your own slash command, a shell command, or `skip`. `/kairos:spec {service} split` moves
+  an existing inline spec into pages word for word, and a script proves no line was lost.
+  A spec without a `## Documentation` section behaves as before.
+  ([docs/service-docs.md](docs/service-docs.md))
+- **`security_level: standard | elevated | hardened`.** The higher levels add
+  `/kairos:gate-security-deep`, which looks for what the first reviewer leaves out, run your
+  project's own `security_command`, and change what stops a run. A goal can raise its level,
+  never lower it, and a run that lowers a service's level raises an alarm.
+  ([docs/security-levels.md](docs/security-levels.md))
+- **`autonomy: delegated`** for the goal flow. A run nobody watches takes the choices that can
+  be undone and logs them, gets up to three more rounds while the score rises, and may correct
+  a verifier that measures the wrong thing, never the requirement. In a chain, a goal that
+  will not converge is parked in a local git ref and the goals that do not need it go on.
+  Text after `--` is handed to every agent as your brief. `supervised` is the default.
+  ([docs/goals.md](docs/goals.md))
+- **`depends_on`** in `GOAL.md`. A goal whose dependency is not done is refused.
+
+### Changed
+
+- **The reminder about the branch security review is off by default.** It fired on
+  documentation commits and in sessions that were not running Kairos. The flows do that review
+  themselves. `kairos-gate-receipt.sh --set-notice on` brings it back.
+- **`/kairos:pursue-goal` runs the evaluator, the review and the security gate at the same
+  time** once the yardstick is green, and turns their findings into one correction list. Each
+  verdict is confirmed again on the final code before its receipt is written.
+- **A goal's run notes no longer count in the scope a gate reviews** (`STATE.md`, `RUN.md`,
+  `EVAL-*.md` and the like). `GOAL.md` and `measure.sh` still do.
+- **The oversized-spec warning counts bytes as well as lines**, and sees a service whose path
+  is the repository root.
+- `/kairos:init` writes a documentation index instead of empty section stubs.
+
 ## [2.3.0] - 2026-12-20
 
 ### Added
