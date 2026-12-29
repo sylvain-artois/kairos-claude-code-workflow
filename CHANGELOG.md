@@ -58,6 +58,7 @@ where **Changed** says otherwise.
   orchestrator edits the files, locks them again, and has the row worked on again. It also asks
   at once when it doubts how a row reads.
 - **A correction list holds what the readers found, nothing more**, and asks for the smallest fix.
+- **The goal agents never display a secret**: from a `.env` file they read the names, not the values.
 - **A documentation page is split only when it is more than 10 % over `docs_page_budget`.**
 - **A goal's run notes no longer count in the scope a gate reviews** (`STATE.md`, `RUN.md`,
   `EVAL-*.md` and the like). `GOAL.md` and `measure.sh` still do.
