@@ -129,6 +129,8 @@ An **alarm** ends the turn on a question, `go` or `abort`:
 | Changing an assertion, an invariant or a threshold | asks | **asks** |
 | An invariant red twice, a path outside the services, a lowered security level | asks | **asks** |
 
+**In a chain**, `/kairos:pursue-goals` is also told to deliver the series: it takes a costly architecture choice itself when the answer is clear, logs it, and asks only when it is not. It asks when the contract itself looks like a design mistake.
+
 **Amendments.** A script compares both files with the versions locked at the start, and refuses anything but a change of verifier. The evaluator rules on each one. They open the pull request description.
 
 **Parking.** In a delegated chain, a goal that stops is saved under `refs/kairos/parked/{slug}`, checked, then removed from the tree. The goals that need it, and those with no `depends_on` line, are skipped. Pursuing the goal again brings its work back. The reference is local: a push does not send it.

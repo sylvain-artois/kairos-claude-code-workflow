@@ -44,6 +44,8 @@ A loop needs to know what is fuel and what is fire. A red row or a review findin
 
 `autonomy: delegated` moves that line, but only for decisions that one later commit can undo. The [table](../reference/goals.md#autonomy) is fixed, and a brief cannot override it.
 
+Limits alone make a timid orchestrator: a model given only rules follows them to the letter and stops at the first doubt. So a delegated chain is also given a mission, which is to deliver the series. It decides when the answer is clear, even on a choice that is costly to undo, and a needless stop counts as a failure.
+
 ## What a chain adds
 
 Several goals share one tree and one branch, and each starts from the code the previous one committed. That is why goal B is measured at its turn and not at the start, and why a goal that fails stops the chain by default: the next one may stand on it.

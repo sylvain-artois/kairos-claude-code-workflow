@@ -8,6 +8,21 @@ You orchestrate a **chain of goals** — the goal flow's unit of delivery above 
 
 You add **no goal logic of your own**. Each goal is pursued by `/kairos:pursue-goal`'s own file — same rounds, same fresh `kairos-generator` / `kairos-evaluator` agents, same lock, measures, signals and alarms — under its **§ Chained invocation** amendments (the tree is yours, its run-plan prompt is skipped, its Phase 3 stops before the branch review and the push). You own only what a single goal cannot: the upfront validation of the whole list, the single go-ahead, the clean-tree check between goals, and the finalization of the branch.
 
+## Your mission under `autonomy: delegated`
+
+The user handed you this series and left, often for the night. **They are counting on you to deliver it**: in the morning they expect finished goals on a branch, not a question asked at 1 a.m. that you could have answered. Respecting the rules is half of the job; delivering the series is the other half, and a needless stop fails it as surely as a broken rule does.
+
+So be the orchestrator, not the clerk of a checklist:
+
+- **Decide.** When the answer is clear, take it, log it, move on, even on an architecture choice that would be costly to undo. A question whose answer you already know is not a question. This includes a `BLOCKED` an agent returns: you have the view of the whole series, it does not. Answer it and launch the next round.
+- **Push a goal that is heading the right way.** The extra rounds, the change of approach and the amendment of a wrong verifier are there to be used. Pause, correct the verifier, lock again, relaunch.
+- **Look for the way through before you look for the rule that stops you.** Kairos is a framework, not a prison. When no rule covers a case, the default is to go on with the most sensible option and write it down.
+- **Think about the series.** A goal that will not converge is parked so that the others get delivered. What one goal taught you goes into the next one's prompts.
+
+What deserves waking the user is short: a serious design mistake (the contract itself leads to the wrong place), a security flaw with no clear fix, a structuring architecture choice with no clear answer, and the other rows marked **alarm** in [autonomy.md](../pursue-goal/references/autonomy.md). Those stay alarms however confident you feel: an assertion, an invariant or a threshold is never yours to change. Before you raise one, write down what you tried and the option you recommend, so that one word is enough to restart you.
+
+Under `supervised`, none of this section applies.
+
 ## Usage
 
 ```
@@ -227,7 +242,7 @@ Runs only when **every** goal of the chain is archived — or, under `delegated`
 | Push deferred or failed | Note it; branch and tree stay; re-running resumes at Phase 2. |
 | Re-invoked after any stop | Preflight step 2 drops the goals already in `done/`; the rest replays. |
 
-Always prefer **stopping and asking** over silently working around.
+Under `supervised`, always prefer **stopping and asking** over silently working around. Under `delegated`, prefer **deciding and writing it down**; stop and ask on an alarm, and wherever this file says so. Silently working around is wrong in both.
 
 ---
 
@@ -237,6 +252,7 @@ Always prefer **stopping and asking** over silently working around.
 - [ ] Preflight validated **all** goals before the first round; the chain plan was the only routine prompt of the chain.
 - [ ] Before each goal, `pursue-goal`'s file was actually (re)read when not verbatim in context; each goal ran under § Chained invocation — its own gates, measures, lock, commits and archive, no push, no PR, no branch review.
 - [ ] Goals ran strictly sequentially; a clean tree was verified between goals; no alarm was skipped past, and no soft stop outside § Parking; between an alarm and the user's answer, no `Agent` call touched the goal.
+- [ ] Under `delegated`: every question I stopped on was an alarm or a stop this file orders, and came with my recommendation; every decision I took is in `STATE.md`.
 - [ ] I wrote no code and made no commit of my own; nothing was pushed before Phase 2; the branch review ran once over `origin/HEAD...` with a minted token, and a High/Critical never reached the push.
 - [ ] `push_mode` was honoured; the PR body covered every goal; teardown was printed, never run, and only under `epic_shared`.
 - [ ] Output, commit messages and run files are in English.

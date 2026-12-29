@@ -28,6 +28,7 @@ where **Changed** says otherwise.
   be undone and logs them, gets up to three more rounds while the score rises, and may correct
   a verifier that measures the wrong thing, never the requirement. In a chain, a goal that
   will not converge is parked in a local git ref and the goals that do not need it go on.
+  `/kairos:pursue-goals` is told to deliver the series, not only to respect the limits.
   Text after `--` is handed to every agent as your brief. `supervised` is the default.
   ([reference](docs/reference/goals.md#autonomy))
 - **`depends_on`** in `GOAL.md`. A goal whose dependency is not done is refused.
