@@ -31,6 +31,11 @@ python3 analyze_telemetry.py ~/.client-1-telemetry/api-bodies/<uuid> \
 Le `--label` ne sert qu'à nommer la source dans les CSV : le modèle, l'effort et le thinking
 sont lus dans les corps de requête, qui font foi.
 
+**Regarder `pct_pairs_exact` dans `archive_summary.csv` avant de citer un coût par agent.** À 100, les
+paires requête-réponse viennent de l'`index.jsonl` de la capture. En dessous, elles sont devinées, et la
+ventilation par agent peut être fausse d'un tiers ([mesure](../v2/journal/2026-12-29-appariement-exact-index-jsonl.md)).
+Les totaux du run, eux, restent bons. `query_source` donne le type d'agent tel que l'hôte le nomme.
+
 **Règle d'hygiène : on supprime la capture brute une fois l'analyse produite.** 16 captures
 conservées faisaient 2,7 Go pour 5 Mo de CSV. Les CSV sont la base de preuve, pas le brut.
 

@@ -18,7 +18,13 @@ aggregated artifacts sized for a downstream LLM to reason over directly,
 instead of ~1GB of raw nested JSON. With no `--out`, the next free letter for
 today is used. Written reports live in `reports/`, not here.
 
-Why this is harder than "just zip open + json.load": the capture format has
+Since December 2026 a capture carries `index.jsonl`: one line per answered call, with the
+exact request file, response file and `query_source` (main thread, agent type,
+status-line fork...). When it is there it settles the pairing and nothing below
+is guessed (`match_calls_by_index`). The rest of this note is about captures
+that have no index.
+
+Why this is harder than "just zip open + json.load": without the index, the format has
 no explicit request<->response join key (request files are named by a local
 capture uuid, response files by the API's own request id — different
 namespaces, never equal). Two links ARE reliable and are what this script
@@ -89,6 +95,7 @@ HARNESS_FORK_MARKERS = (
     ("prompt_suggestion", "Reply with ONLY the suggestion"),
     ("away_summary", "Lead with the overall goal"),
 )
+HARNESS_SOURCES = {"agent_summary", "prompt_suggestion", "away_summary", "generate_session_title"}
 # Jetons par caractère de JSON, pour prédire la taille facturée d'une requête
 # (appariement par jetons). Mesuré le 16/10/2026 : 1 213 continues sur 1 354 à
 # moins de 5 % d'écart.
@@ -292,6 +299,7 @@ def extract_request(name: str, mtime: float, data: dict) -> dict:
         # Reconstruction de conversation sans `previous_message_id` (§M.17.5).
         "conv_sig": conversation_signature(messages),
         "prev_req_id": prev_request_id(sys_txt),
+        "query_source": "",  # posé par match_calls_by_index
         "actor_sig": actor_sig,
         "is_subagent": is_subagent,
         "actor_kind": (
@@ -380,7 +388,10 @@ def load_archive(path: Path):
                 requests.append(extract_request(base, mtime, data))
             else:
                 responses.append(extract_response(base, mtime, data))
-        return requests, responses
+        idx = path / "index.jsonl"
+        index = parse_index(idx.read_text(errors="replace")) if idx.is_file() else {}
+        return requests, responses, index
+    index = {}
     with zipfile.ZipFile(path) as zf:
         for info in zf.infolist():
             name = info.filename
@@ -388,6 +399,11 @@ def load_archive(path: Path):
                 continue
             mtime = zip_mtime(info)
             base = name.rsplit("/", 1)[-1]
+            if base == "index.jsonl":
+                index.update(parse_index(zf.read(info).decode(errors="replace")))
+                continue
+            if not base.endswith(".json"):
+                continue
             try:
                 data = json.loads(zf.read(info))
             except json.JSONDecodeError:
@@ -396,10 +412,48 @@ def load_archive(path: Path):
                 requests.append(extract_request(base, mtime, data))
             elif base.endswith(".response.json"):
                 responses.append(extract_response(base, mtime, data))
-    return requests, responses
+    return requests, responses, index
 
 
 LATENCY_SUSPECT_S = 600  # a single API call legitimately taking >10min is rare; flag rather than trust
+
+
+def parse_index(text: str) -> dict:
+    """`index.jsonl` : {fichier de requête: ligne}. Une ligne coupée (capture
+    interrompue) est ignorée, son appel retombe sur l'appariement deviné."""
+    rows = {}
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict) and row.get("request_file") and row.get("response_file"):
+            rows[row["request_file"]] = row
+    return rows
+
+
+def match_calls_by_index(requests, responses, index):
+    """Appariement EXACT, lu dans `index.jsonl`. Rend aussi ce qui reste.
+
+    Vérifié le 29/12/2026 sur 8 captures (7 251 appels) : autant de lignes que
+    de réponses, aucun doublon, et `message_id` égal à l'`id` du corps. Une
+    requête absente de l'index est une requête restée sans réponse.
+    """
+    by_file = {r["file"]: r for r in responses}
+    calls, rest_req = [], []
+    for req in requests:
+        row = index.get(req["file"])
+        res = by_file.pop(row["response_file"], None) if row else None
+        if res is None:
+            rest_req.append(req)
+            continue
+        req["query_source"] = row.get("query_source") or ""
+        # L'hôte nomme lui-même ses forks : plus sûr que la consigne finale.
+        # `compact` n'en est pas un, c'est un tour de la conversation.
+        req["harness_fork"] = req["query_source"] if req["query_source"] in HARNESS_SOURCES else ""
+        calls.append({"request": req, "response": res, "pairing": "index"})
+    calls.sort(key=lambda c: c["response"]["mtime"])
+    return calls, rest_req, list(by_file.values())
 
 
 def match_calls(requests, responses):
@@ -709,6 +763,13 @@ def resolve_conversations(calls):
     du même agent à quelques jetons près, l'appariement a choisi l'autre) hérite
     de la dernière conversation de son agent : deux instances du même type
     d'agent ne tournent pas en parallèle dans pursue-goal. 5 cas au 16/10.
+    Jamais pour un appel apparié par l'index : là où deux agents du même type
+    tournent en parallèle, cet héritage les fond en un seul.
+
+    Avec l'index, le chaînage est exact : un appel suit son prédécesseur, et un
+    appel sans prédécesseur ni tour assistant DÉMARRE un agent. Deux agents au
+    prompt identique (rounds d'un goal, forks du même skill) restent donc
+    séparés : le second prend le suffixe `#2`.
 
     Les forks du harnais (`HARNESS_FORK_MARKERS`) forment chacun une
     conversation `harness:<type>` par sorte, à soustraire avant de comparer.
@@ -716,6 +777,13 @@ def resolve_conversations(calls):
     last_by_actor = {}
     def task_key(r):
         return (r["actor_sig"], hashlib.sha1(r["task_text"].encode()).hexdigest()[:10])
+
+    seen, last_by_sig = defaultdict(int), {}
+
+    def same_agent(a, b):
+        """`compact` est un tour de la conversation qu'il résume."""
+        qa, qb = a["request"]["query_source"], b["request"]["query_source"]
+        return a["request"]["actor_sig"] == b["request"]["actor_sig"] and (qa == qb or "compact" in (qa, qb))
 
     by_task = {}
     for c in calls:
@@ -728,8 +796,23 @@ def resolve_conversations(calls):
         if r["harness_fork"]:
             c["conv_id"] = f"harness:{r['harness_fork']}"
             r["actor_kind"] = f"harness:{r['harness_fork']}"
+        elif c["pairing"] == "index":
+            if prev is not None and "conv_id" in prev and same_agent(prev, c):
+                c["conv_id"] = prev["conv_id"]
+                if r["thread_type"] == "continue":
+                    r["actor_kind"] = prev["request"]["actor_kind"]
+                    r["task_text"] = prev["request"]["task_text"]
+            elif r["conv_sig"] in last_by_sig:
+                c["conv_id"] = last_by_sig[r["conv_sig"]]  # chaîne coupée, même historique
+            else:
+                base = r["conv_sig"] or by_task.get(task_key(r)) or "task:{}:{}".format(*task_key(r))
+                seen[base] += 1
+                c["conv_id"] = base if seen[base] == 1 else f"{base}#{seen[base]}"
+            if r["conv_sig"]:
+                last_by_sig[r["conv_sig"]] = c["conv_id"]
         elif r["thread_type"] == "continue" and (
-            (prev is not None and "conv_id" in prev) or r["actor_sig"] in last_by_actor
+            (prev is not None and "conv_id" in prev)
+            or (c["pairing"] != "index" and r["actor_sig"] in last_by_actor)
         ):
             src = prev if prev is not None and "conv_id" in prev else last_by_actor[r["actor_sig"]]
             c["conv_id"] = src["conv_id"]
@@ -871,13 +954,18 @@ def main():
     for capture_path in capture_paths:
         archive_name = forced_label if forced_label and len(capture_paths) == 1 else capture_path.name
         print(f"Processing {archive_name} ...")
-        requests, responses = load_archive(capture_path)
+        requests, responses, index = load_archive(capture_path)
         threaded = any(r["thread_type"] for r in requests)
-        if threaded:
-            calls, orphan_requests, orphan_responses = match_calls_by_tokens(requests, responses)
-            print("  server-side threads detected — pairing by predicted tokens")
-        else:
-            calls, orphan_requests, orphan_responses = match_calls(requests, responses)
+        calls, orphan_requests, orphan_responses = match_calls_by_index(requests, responses, index)
+        n_exact = len(calls)
+        if orphan_responses:
+            # Pas d'index, ou un index incomplet : on devine le reste, et lui seul.
+            guess, how = (match_calls_by_tokens, "tokens") if threaded else (match_calls, "fifo")
+            guessed, orphan_requests, orphan_responses = guess(orphan_requests, orphan_responses)
+            for c in guessed:
+                c["pairing"] = how
+            calls += guessed
+        print(f"  pairing: {n_exact} exact (index.jsonl), {len(calls) - n_exact} guessed")
         calls = link_chains(calls)
         calls = label_chains(calls)
         calls = resolve_conversations(calls)
@@ -902,6 +990,7 @@ def main():
                 "effort": req["effort"],
                 "thinking_type": req["thinking_type"],
                 "thread_type": req["thread_type"],
+                "pairing": c["pairing"],
                 "pair_err": round(c["pair_err"], 3) if "pair_err" in c else "",
                 "n_messages": req["n_messages"],
                 "n_tools_declared": req["n_tools_declared"],
@@ -924,6 +1013,7 @@ def main():
                 "conv_id": c["conv_id"],
                 "actor_sig": req["actor_sig"],
                 "actor_kind": req["actor_kind"],
+                "query_source": req["query_source"],
             })
 
         for req in orphan_requests:
@@ -986,6 +1076,7 @@ def main():
                 "conv_id": conv_id,
                 "actor_sig": first["request"]["actor_sig"],
                 "actor_kind": first["request"]["actor_kind"],
+                "query_source": first["request"]["query_source"],
                 "n_calls": len(members),
                 "start_mtime": first["request"]["mtime"],
                 "duration_s": round(last["response"]["mtime"] - first["request"]["mtime"], 1),
@@ -1032,6 +1123,9 @@ def main():
         session_ids = {c["request"]["session_id"] for c in calls}
         n_roots = sum(1 for c in calls if c["chain_prev"] is None)
         cacheable = cache_read_total + cache_creation_total
+        token_continues = [
+            c for c in calls if c["pairing"] == "tokens" and c["request"]["thread_type"] == "continue"
+        ]
         archive_summaries.append({
             "archive": archive_name,
             "n_sessions": len(session_ids),
@@ -1039,12 +1133,12 @@ def main():
             "n_chains": n_roots,
             "n_failed_calls_no_response": len(orphan_requests),
             "threaded": threaded,
-            # Seules les `continue` ont une prédiction exacte : c'est leur taux qui
-            # dit si l'appariement tient (≈ 90 % au 16/10/2026).
+            "pct_pairs_exact": pct(n_exact, n_calls),
+            # Qualité des paires DEVINÉES par jetons, seules `continue` : ≈ 90 %
+            # au 16/10/2026. Vide quand l'index a tout réglé.
             "pct_continue_pairs_within_5pct": pct(
-                sum(1 for c in calls if c["request"]["thread_type"] == "continue" and c.get("pair_err", 1) < 0.05),
-                sum(1 for c in calls if c["request"]["thread_type"] == "continue"),
-            ) if threaded else "",
+                sum(1 for c in token_continues if c["pair_err"] < 0.05), len(token_continues),
+            ) if token_continues else "",
             "model_mix": ";".join(sorted({c["request"]["model"] for c in calls})),
             "effort_mix": ";".join(sorted({str(c["request"]["effort"]) for c in calls})),
             "thinking_mix": ";".join(sorted({str(c["request"]["thinking_type"]) for c in calls})),
