@@ -1,5 +1,7 @@
 # Capture du 15-16/10/2026 — `/kairos:pursue-goals`, 3 goals, nocturne partiellement autonome
 
+> **Erratum du 2026-12-29.** La ventilation par agent, par round et par gate de ce rapport repose sur un appariement deviné, faux environ une fois sur trois ([mesure](../../v2/journal/2026-12-29-appariement-exact-index-jsonl.md)). Les totaux du run restent bons. Chiffres exacts : `telemetry/analysis_20261229f/`.
+
 Source : `analysis_20261016a/` (capture `a3b186f8`, 171 Mo, 1 728 requêtes, 1 709 appels
 appariés, 19 sans réponse). Hôte Client-1, Claude Code 2.1.301, `claude-opus-5-5`, effort
 medium, thinking adaptive. **147,2 M tokens facturés**, cache hit 96,6 %, 888 k tokens de
