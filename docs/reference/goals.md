@@ -59,11 +59,11 @@ sh measure.sh            every row
 sh measure.sh C1 I2      these rows
 ```
 
-A POSIX script. It writes no file, does not touch git, and always exits 0. One line per row, then the score:
+A POSIX script. It writes nothing in the tree, does not touch git, and always exits 0. A `FAIL` names a log, in the temporary directory or in `MEASURE_LOG_DIR`, that holds the whole output of the command. One line per row, then the score:
 
 ```
 C1 PASS  panel text gone  [0s]
-C2 FAIL  rc=1 expected 401, got 200  [4s]
+C2 FAIL  rc=1 expected 401, got 200  [4s]  log: /tmp/measure.x7Kp2a/C2.log
 C4 JUDGE  formal register on every step — threshold: zero exceptions
 I1 PASS  no has_onboarded flag  [0s]
 SCORE 1/2 · INVARIANTS 1/1 · JUDGE 1 pending
@@ -74,7 +74,7 @@ Addresses are variables with a default: `BASE` reads `MEASURE_BASE_URL`, and oth
 ## A run
 
 1. **Lock.** `GOAL.md` and `measure.sh` are hashed, and checked after every agent.
-2. **Rounds.** A fresh generator gets two or three red rows of one service, and about 60 tool calls. A row that drives the running app counts double. The orchestrator then measures the tree itself.
+2. **Rounds.** A fresh generator gets two or three red rows of one service, and about 60 tool calls. A row that drives the running app counts double. The orchestrator then measures the tree itself, and runs each impacted service's full suite once. A test that fails there and again alone is a regression, which opens the next round. One that passes alone is reported as unstable.
 3. **Panel.** When every row is green, the evaluator, the review and the security gate read the same tree in parallel. Their findings make one correction list, which goes back to step 2.
 4. **Finalization.** Full tests per service, one source commit, documentation, archive, [`pm_derive_command`](../how-to/keep-a-roadmap.md), one documentation commit, a security review of the branch, push, pull request command.
 
@@ -101,6 +101,8 @@ In `STATE.md`: `pursuing`, `achieved`, `unmet`, `budget-limited`, `stalled`, `al
 ## Signals and alarms
 
 A **signal** feeds the next round: a red row, a failing test, a Critical or High review finding, a row the evaluator refused.
+
+**Only you change the contract.** When you do so during a run, by answering a question that names the row, the orchestrator edits `GOAL.md` for you, locks it again, and has the changed rows worked on again, even green ones.
 
 An **alarm** ends the turn on a question, `go` or `abort`:
 

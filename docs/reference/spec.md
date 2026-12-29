@@ -153,7 +153,7 @@ Whether an ungated commit is refused is not a field. It is set outside the repos
 |---|---|---|
 | `docs_command` | `/kairos:docs-update` when the spec has an index | What updates the documentation after a commit |
 | `docs_dir` | `{path}/docs/reference` | Where the pages live |
-| `docs_page_budget` | `20000` | Bytes above which a page should be split |
+| `docs_page_budget` | `20000` | Size a page aims for, in bytes. More than 10 % over, it should be split |
 
 [Documentation reference](documentation.md).
 

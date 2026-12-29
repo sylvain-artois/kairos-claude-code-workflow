@@ -59,7 +59,7 @@ Then, for this diff:
 
 A filled-in page: `${CLAUDE_PLUGIN_ROOT}/docs/examples/docs-page-example.md`.
 
-**New domain** → a new page in `DOCS-DIR`, kebab-case. **A page past `PAGE-BUDGET`** → split it along a seam a reader would recognize, and update the index. Never shorten by dropping a true fact.
+**New domain** → a new page in `DOCS-DIR`, kebab-case. **A page more than 10 % past `PAGE-BUDGET`** (`audit` flags it `OVERSIZED`) → split it along a seam a reader would recognize, and update the index. Below that, leave it whole: do not split it, do not squeeze sentences to get back under. Never shorten by dropping a true fact.
 
 ## Phase 3 — Keep the index
 

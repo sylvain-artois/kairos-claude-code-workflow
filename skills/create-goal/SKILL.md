@@ -136,6 +136,7 @@ One `check` line per contract row and per invariant with a mechanical check, one
 #   sh measure.sh C1 I2      measures a subset (cheap rows first is the whole point)
 #
 # Output, one line per row — "<id> PASS|FAIL|JUDGE  <evidence>" — then one SCORE line. Always exits 0.
+# A FAIL also names a log, outside the tree, that holds the command's whole output.
 set -u
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 0
 case "$(git rev-parse --absolute-git-dir 2>/dev/null)" in */worktrees/*) TREE_KIND=LINKED-WORKTREE ;; *) TREE_KIND=MAIN-CLONE ;; esac
@@ -143,6 +144,7 @@ WT_ID=${PWD##*/}; WT_ID=${WT_ID#{worktree_prefix}-}     # the isolation slug a l
 BASE=${MEASURE_BASE_URL:-{origin the operator confirmed, scheme and host included}}; export BASE   # the exact origin the app is served on — see the probe rule
 # One line per other endpoint a row needs, each overridable — see the endpoint rule. For example:
 # API=${MEASURE_API_URL:-http://localhost:8000}; DB_URL=${MEASURE_DB_URL:-postgres://…}; APP_CONTAINER=${MEASURE_APP_CONTAINER:-app-1}
+LOGS=""   # made at the first FAIL; MEASURE_LOG_DIR overrides it
 ONLY=" $* "; P=0; F=0; IP=0; IF=0; J=0
 _want() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 check() {  # check <id> '<label>' <command> [args...]   — rc 0 is PASS
@@ -153,7 +155,11 @@ check() {  # check <id> '<label>' <command> [args...]   — rc 0 is PASS
   case "$_id" in I*) if [ "$_r" = PASS ]; then IP=$((IP+1)); else IF=$((IF+1)); fi ;;
                  *)  if [ "$_r" = PASS ]; then P=$((P+1));   else F=$((F+1));   fi ;; esac
   if [ "$_r" = PASS ]; then printf '%s PASS  %s  [%ss]\n' "$_id" "$_label" "$_dt"
-  else printf '%s FAIL  rc=%s %s  [%ss]\n' "$_id" "$_rc" "$_ev" "$_dt"; fi
+  else
+    [ -n "$LOGS" ] || LOGS=${MEASURE_LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/measure.XXXXXX")}
+    printf '%s\n' "$_out" > "$LOGS/$_id.log"
+    printf '%s FAIL  rc=%s %s  [%ss]  log: %s\n' "$_id" "$_rc" "$_ev" "$_dt" "$LOGS/$_id.log"
+  fi
 }
 judge() {  # judge <id> '<rubric — threshold>'   — not mechanically decidable; the evaluator rules
   _want "$1" || return 0; J=$((J+1)); printf '%s JUDGE  %s\n' "$1" "$2"
@@ -184,13 +190,14 @@ printf 'SCORE %s/%s · INVARIANTS %s/%s · JUDGE %s pending\n' "$P" "$((P+F))" "
 Rules for the rows:
 
 - **`test` rows** call the service's `tests_{name}` helper (name with non-alphanumerics replaced by `_`), generated from that service's spec. A `test_command` that attaches to a fixed container (`docker exec`, `docker compose exec`) tests another checkout inside a linked worktree: if the service declares no `worktree_test_command`, generate the helper with `echo "BLOCKED: fixed-container test_command, no worktree_test_command"; return 1` in the worktree branch and **say so** in the preview — a goal run under `epic_shared` will not be able to measure that row. A `-k`/`--grep` selector that matches nothing yet is expected: the row is red until the generator writes the test.
+- **The full suite is never a row**, contract or invariant. The agents measure after every change, and a suite in the yardstick then runs dozens of times per goal. `/kairos:pursue-goal` runs it once per round by itself, and again at the final gate: "the tests stay green" is already covered, so do not write it as an invariant. A cheap whole-service check, such as a type check, may be one.
 - **`grep` rows** use `absent`/`present` with a fixed pattern and a path inside a declared service.
 - **`probe` rows** are a single `sh -c '…'` against `$BASE`, never a literal URL. `BASE` is the **exact origin the app is served on, scheme and host name included**, confirmed by the operator in the preview: an app that checks `Origin` refuses `127.0.0.1` when it serves `localhost`, and every write-side probe and e2e row then fails for a reason that is not the goal's. `MEASURE_BASE_URL` overrides it without touching the locked file. A probe that needs the app running is measured FAIL when it is down; put the start command in `Preconditions`, not in the script.
 - **Every endpoint is a preamble variable, never a literal in a row.** `BASE` is the first; an API origin, a mail catcher, a database URL, a container name a row `docker exec`s into get one line each, `NAME=${MEASURE_NAME:-{default}}`, and the rows use `$NAME`. The defaults are the main clone's stack. Under `epic_shared` a worktree may serve its own stack on other ports and names (`worktree_setup_command` / `worktree_env_command` in `docs/reference/spec.md`); the `MEASURE_*` variables its session exports then point the **locked** yardstick at it, with no edit. A literal `localhost:8000` in a row measures the main clone's stack from every tree, and nobody can fix it once the run is on. The same goes for `GOAL.md`: its `Preconditions` and `Terrain` name the origin as `$BASE` (or the variable), not as a port — the evaluator reads them to drive the app.
 - **Rows that compare to the current code** — a migration, a rename, a "moved from X to Y" — embed a *reading* of today's data inside their verifier. Prove that reading **alone** before freezing the row: run just the reading half against the current tree and require a full, plausible result — non-empty counts, no unmapped value, every variant the data actually holds covered (a field classed `"2.1"` is not the field classed `"2"`). A reading that is wrong today makes the row unsatisfiable by any code, and under `/kairos:pursue-goal`'s lock only the user can fix it: one wrong line in such a mapping has cost a real run an overnight stop.
 - **Every row prints its duration** (`[12s]`). Rows that drive the running app cost minutes; when an assertion can be pinned by a unit or API test instead, prefer that verifier — the generator measures after every change, and a yardstick that takes three minutes is measured three times less.
 - **`judge` rows** carry the rubric and its threshold on the line, verbatim from `GOAL.md`.
-- Nothing in the script reads `GOAL.md`, writes a file, or touches git state. `set -u`, POSIX `sh`, must parse under bash 3.2.
+- Nothing in the script reads `GOAL.md`, writes a file in the tree, or touches git state. `set -u`, POSIX `sh`, must parse under bash 3.2.
 
 ## Phase 4 — Run the yardstick on the current code
 
@@ -228,6 +235,7 @@ Next — under in_place or off:
 - [ ] Every contract row is `grep`, `probe`, `test`, or `judge` with a threshold — no wish survived.
 - [ ] `measure.sh` ran on the current code: every `C*` FAIL, every `I*` PASS, no `rc=127`; the output was shown to the user, and every FAIL's evidence names the expected absence, not a probe misreading.
 - [ ] Every row that reads today's data for comparison had that reading proven alone — full, plausible, no unmapped value.
+- [ ] No row runs a service's full suite.
 - [ ] Rows are ordered cheapest first and print their duration; probes use `$BASE`, confirmed as the served origin; every other endpoint is a `MEASURE_*`-overridable preamble variable, no literal port in a row; fixed-container test commands were flagged for worktree runs.
 - [ ] `depends_on` is written, `none` included.
 - [ ] The security level was resolved; at `elevated` or above, security invariants were proposed.

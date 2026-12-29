@@ -8,7 +8,7 @@ That is why the cost of a conversation grows roughly with the **square** of its 
 
 - **Three or four goals per chain, three or four stories per epic.** The conversation that drives them keeps every summary. On one measured chain of three goals, it was close to a third of the total. Past that, start a new session: the state is on disk, so it costs nothing to resume.
 - **Two to eight rows per goal**, cheapest first. A yardstick that takes three minutes is measured three times less.
-- **Verifiers that select.** `-k needs_session` in a round, never the whole suite. The full suite runs once, at the end.
+- **Verifiers that select.** `-k needs_session` in a round, never the whole suite, not even as an invariant. The run already does it once per round and once at the end.
 
 You do not need to police rounds: each has a budget of about 60 tool calls, and one that overruns is stopped and resumed from its notes.
 

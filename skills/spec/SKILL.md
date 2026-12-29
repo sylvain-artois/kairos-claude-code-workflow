@@ -27,7 +27,7 @@ You **never invent behavior** and you **never run the service**. You show the di
 
 ## Budgets
 
-- A **page**: `docs_page_budget` bytes (default 20000). Past it, split the page along a seam a reader would recognize.
+- A **page**: `docs_page_budget` bytes (default 20000). More than 10 % past it, split the page along a seam a reader would recognize.
 - An **inline** spec: `spec_line_budget` lines (root spec, default 180, override with `limit:{N}`). Past three times that, in lines or in bytes, the answer is `split` rather than another compaction: a file that every delivery appends to grows back.
 
 Both are soft. A page that is long because its domain is complex is fine; say so.

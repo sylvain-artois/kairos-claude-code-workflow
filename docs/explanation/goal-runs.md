@@ -24,7 +24,7 @@ Hence the *lot*: two or three rows, all from one service. And hence the limit of
 
 ## Why the contract is locked
 
-When a row stays red, the easiest way to turn it green is to change the row. So both files are hashed at the start, and any change stops the run, whoever made it. This also protects you from yourself: a remark made in the middle of a run is recorded as a ruling, not slipped into the contract.
+When a row stays red, the easiest way to turn it green is to change the row. So both files are hashed at the start, and any change stops the run, whoever made it. This also protects you from yourself: a remark made in the middle of a run is recorded as a ruling, not slipped into the contract. If you do decide to change a row, say so in answer to a question about it: the orchestrator makes the edit and [the row is worked on again](../reference/goals.md#signals-and-alarms).
 
 A delegated run may correct a verifier that measures the wrong thing. It may never touch the sentence the verifier checks. A script compares each correction with the first version, so that small steps cannot add up to a different goal.
 

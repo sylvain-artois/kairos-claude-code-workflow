@@ -45,7 +45,7 @@ Reply: go · abort
 
 - **`go`**: one more round, told exactly the proposed fix.
 - **`abort`**: the run stops. The tree stays as it is.
-- **Neither fits**, because the contract itself is wrong: abort, correct `GOAL.md` and `measure.sh`, run again.
+- **Neither fits**, because the contract itself is wrong: say what the row must become. Kairos edits `GOAL.md` and `measure.sh` for you, locks them again, and has the row worked on again. You can also abort, correct both files yourself, and run again.
 
 The [full list of alarms](../reference/goals.md#signals-and-alarms) is short on purpose.
 

@@ -49,6 +49,16 @@ where **Changed** says otherwise.
 - **`/kairos:pursue-goal` runs the evaluator, the review and the security gate at the same
   time** once the yardstick is green, and turns their findings into one correction list. Each
   verdict is confirmed again on the final code before its receipt is written.
+- **The full test suite runs once per round, by the orchestrator**, and again at the final gate.
+  The agents never run it, and `/kairos:create-goal` no longer writes it as a row. A red test is
+  run again alone, to tell a regression from an unstable test.
+- **A `FAIL` of `measure.sh` names a log with the whole output**, outside the tree. Goals written
+  before this keep their own script.
+- **You can change the contract during a run.** Answer a question that names the row: the
+  orchestrator edits the files, locks them again, and has the row worked on again. It also asks
+  at once when it doubts how a row reads.
+- **A correction list holds what the readers found, nothing more**, and asks for the smallest fix.
+- **A documentation page is split only when it is more than 10 % over `docs_page_budget`.**
 - **A goal's run notes no longer count in the scope a gate reviews** (`STATE.md`, `RUN.md`,
   `EVAL-*.md` and the like). `GOAL.md` and `measure.sh` still do.
 - **The oversized-spec warning counts bytes as well as lines**, and sees a service whose path

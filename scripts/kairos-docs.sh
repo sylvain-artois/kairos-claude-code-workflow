@@ -116,7 +116,8 @@ audit)
   printf 'spec %s bytes  %s\n' "$(wc -c < "$WORK/$SPEC" 2>/dev/null | tr -d ' ')" "$SPEC"
   pages "$D" | while IFS= read -r f; do
     n=$(wc -c < "$WORK/$f" | tr -d ' '); flag=""
-    [ "$n" -gt "$B" ] && flag="  OVERSIZED (budget $B)"
+    # A page a little over is better whole than split: 10 % of tolerance.
+    [ "$n" -gt "$((B + B / 10))" ] && flag="  OVERSIZED (budget $B)"
     # Bytes, not characters: awk does not agree with itself on those from one system to the next.
     long=$(LC_ALL=C awk 'length($0) > 600 { n++; if (length($0) > m) m = length($0) }
       END { if (n) printf "%d over 600 bytes, longest %d", n, m }' "$WORK/$f")

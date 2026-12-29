@@ -1008,6 +1008,25 @@ chk "an accented page is bookkeeping" "$(kd)" "bookkeeping"
 echo 'You are' > "$KD/api/prompts/system.md"; printf -- '- **docs_dir**: api/prompts\n' >> "$KD/api/spec.md"
 chk "docs_dir moved in the same commit → still code" "$(kd)" "code"
 
+# a page a little over its budget stays whole: 10 % of tolerance
+pg() { awk -v n="$1" 'BEGIN{for(i=0;i<n/100;i++)printf "%099d\n", 0}' > "$K/api/docs/reference/crawl.md"; sh "$DOC" audit "$K" api | grep -c 'crawl.md  OVERSIZED'; }
+chk "a page 10 % over is kept whole" "$(pg 22000)" "0"
+chk "past 10 % it is to be split   " "$(pg 22100)" "1"
+
+# the yardstick /kairos:create-goal writes: its fixed preamble, run as it stands in the skill
+MS="$BASE/yard"; mkdir -p "$MS/t"
+{ sed -n '/^LOGS=""/,/^judge() {/p' "$ROOT/skills/create-goal/SKILL.md" | sed '$d'
+  echo 'check C1 "fine" true'
+  echo "check C2 'red' sh -c 'i=0; while [ \$i -lt 50 ]; do echo line\$i; i=\$((i+1)); done; exit 3'"
+  echo 'check I1 "red too" sh -c "echo why; exit 1"'; } > "$MS/m.sh"
+MO=$(cd "$MS" && TMPDIR="$MS/t" sh m.sh); ML=$(printf '%s\n' "$MO" | sed -n 's/^C2 FAIL .*  log: //p')
+chk "a FAIL names its log          " "$(printf '%s\n' "$MO" | grep -c 'FAIL.*log: ')" "2"
+chk "…which holds the whole output " "$(wc -l < "$ML" | tr -d ' ')" "50"
+chk "one log directory per run     " "$(ls "$MS/t" | wc -l | tr -d ' ')" "1"
+chk "MEASURE_LOG_DIR is honoured   " "$(cd "$MS" && MEASURE_LOG_DIR="$MS" sh m.sh I1 | sed -n 's/.*log: //p')" "$MS/I1.log"
+rm -rf "${MS:?}/t"; mkdir "$MS/t"; (cd "$MS" && TMPDIR="$MS/t" sh m.sh C1 >/dev/null)
+chk "no FAIL, no file              " "$(ls "$MS/t" | wc -l | tr -d ' ')" "0"
+
 chk "a small spec is not oversized" "$(sh "$DOC" oversized "$K" | grep -c OVERSIZED)" "0"
 awk 'BEGIN{for(i=0;i<60000;i++)printf "x"; print ""}' >> "$K/api/spec.md"
 chk "one 60 KB line is         " "$(sh "$DOC" oversized "$K" | grep -c 'OVERSIZED api/spec.md')" "1"

@@ -12,7 +12,7 @@ All in the service's `spec.md`, all optional.
 |---|---|---|
 | `docs_command` | `/kairos:docs-update` when the spec has a `## Documentation` section | What updates the documentation after a commit |
 | `docs_dir` | `{service path}/docs/reference` | Where the pages live, relative to the workspace root. Never the root itself |
-| `docs_page_budget` | `20000` | Bytes above which a page should be split |
+| `docs_page_budget` | `20000` | Size a page aims for, in bytes. More than 10 % over, it should be split |
 
 `docs_command` resolves the way `review_command` does:
 
