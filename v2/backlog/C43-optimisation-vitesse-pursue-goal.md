@@ -31,11 +31,11 @@ origine: mesures des deux premiers runs de /kairos:pursue-goals sur Client-1, le
 | | Sujet | Sort |
 |---|---|---|
 | O1 | L'orchestrateur fait rendre la main | **Livré** (`d1a29cf`). Le compte d'appels suffit ; ni l'injonction ni l'arrêt forcé n'avaient servi au 16/10 |
-| O2 | Sélection de tests au round, suite complète au gate | **Livré** (`d1a29cf`) |
+| O2 | Sélection de tests au round, suite complète au gate | **Livré** (`d1a29cf`), puis corrigé (`64c93db`) : la suite revenait par un invariant, elle passe désormais une fois par round |
 | O3 | Évaluation incrémentale à partir de la passe 2 | **Abandonné**, jamais codé : les évaluations font 10 à 61 appels, 2 à 9 minutes |
 | O4 | Seuil de durée des vérificateurs dans `create-goal` | **Abandonné**, jamais codé : chaque ligne affiche sa durée, et la consigne dit de préférer un test unitaire |
 | O5 | Marquer les réveils de polling | **Sans objet** : disparus au 16/10 |
-| — | Rebouclage review → round → toutes les gates | **Traité** (`ce28d76`) : évaluateur, review et sécurité lisent le même arbre en parallèle. Pas encore mesuré |
+| — | Rebouclage review → round → toutes les gates | **Traité** (`ce28d76`) : évaluateur, review et sécurité lisent le même arbre en parallèle. Mesuré le 29/12 : environ 7 et 13 min gagnées sur [deux runs](../journal/2026-12-29-captures-pursue-goal-trois-runs.md) |
 
 ## Ce qui reste vrai
 
