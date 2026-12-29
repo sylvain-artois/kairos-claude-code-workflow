@@ -59,6 +59,9 @@ where **Changed** says otherwise.
 
 ### Fixed
 
+- **`/kairos:worktree --teardown` after a merge.** A branch the host deleted on merge looked
+  unpushed. It is now compared with the default branch, then with the merged pull request.
+  The command also lists the gitignored files that would be lost, before it removes anything.
 - **A PRD could be archived with its first story.** The search for its other open stories did not
   match the format stories are written in, so it never found any.
 - **The goal flow ignored `worktree_pm_derive_command`** and ran `pm_derive_command` in worktrees too.

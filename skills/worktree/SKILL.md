@@ -427,7 +427,29 @@ When Phase 1(e) found a hard-coded `localhost:` port in a `measure.sh`, print un
 
 Runs **from the main clone**, after the branch has been pushed and the pull request opened. Cardinal rule 2 already refused to run inside a linked worktree, and that refusal is load-bearing here: `git worktree remove .` from inside the tree does not fail, it **deletes the directory the session is running in** and returns 0.
 
-1. **Confirm — this is the only safety net for unpushed work.** Show the path, the branch, `git -C "$WORK" status --porcelain`, and whether the branch is pushed (`git log --oneline {BRANCH} ^origin/{BRANCH}` — if it errors, the branch is not on the remote). **Uncommitted changes, or unpushed commits → stop and ask.** Git checks neither: it refuses a dirty tree but removes one holding unpushed commits without a word. The branch survives that, so the commits are recoverable — but the operator who did not know the tree was going away is not the one who should discover it.
+1. **Confirm — this is the only safety net for unpushed work.** Show the path, the branch, `git -C "$WORK" status --porcelain`, and the commits that exist nowhere else:
+   ```bash
+   git fetch --prune origin
+   if git rev-parse -q --verify "refs/remotes/origin/{BRANCH}" >/dev/null; then git log --oneline "{BRANCH}" "^origin/{BRANCH}"
+   else echo "no remote branch; compared with {spec.default_branch}:"; git log --oneline "{BRANCH}" "^origin/{spec.default_branch}"; fi
+   ```
+   A missing remote branch is the ordinary case after a merge: the host deletes it. Nothing listed → the work is in `{spec.default_branch}`, go on. Commits listed with no remote branch → they may have been squash-merged: ask the host (`gh pr list --head {BRANCH} --state merged --json number,headRefOid`, or the `glab` equivalent), and go on only if a merged pull request's head is exactly `git rev-parse {BRANCH}`. A fetch that failed proves nothing: say so and ask.
+
+   **Uncommitted changes, or commits that are neither pushed nor merged → stop and ask.** Git checks neither: it refuses a dirty tree but removes one holding unpushed commits without a word. The branch survives that, so the commits are recoverable — but the operator who did not know the tree was going away is not the one who should discover it.
+
+   **Then the gitignored files, before anything is removed.** `git worktree remove` deletes them without a word, and nothing brings them back. List those the main clone does not have identically, by key name only — **never print a value**:
+   ```bash
+   git -C "$WORK" -c core.quotePath=false status --porcelain --ignored | sed -n 's/^!! //p' | while IFS= read -r f; do
+     case "$f" in */) echo "dir   $f"; continue ;; esac
+     cmp -s "$f" "$WORK/$f" && continue
+     [ -e "$f" ] && echo "differs $f" || echo "only here $f"
+     case "${f##*/}" in .env*|*.env)
+       { cat "$f" 2>/dev/null; echo "@@"; cat "$WORK/$f"; } | awk '/^@@$/ { n = 1; next } !n { have[$0] = 1; next }
+         !($0 in have) && /^(export )?[A-Za-z_][A-Za-z0-9_]*=/ { sub(/=.*/, ""); print "    " $0 }' ;;
+     esac
+   done
+   ```
+   Dependencies, caches and build output can be made again. So can what Phase 4 seeded and what the setup or env command generated for this tree: ports, project name. Anything else — a key added by hand, notes, a data file, or a difference you cannot explain → **stop and ask**, naming the file and the keys.
 2. **The workspace's teardown command.** When the root spec declares `worktree_teardown_command`, run it from the main clone with the same substitutions as Phase 4.7 — this is what stops the stack `worktree_setup_command` started. It fails → print its output and continue: a stack left running is reported, not a reason to keep the tree.
 3. **Compose project.** Remove the containers and volumes this worktree's tests created:
    ```bash
@@ -480,4 +502,4 @@ Runs **from the main clone**, after the branch has been pushed and the pull requ
 - [ ] The handoff was printed and the run **stopped there** — no epic, wave, story or goal was started.
 - [ ] For `--goal`: every goal was found committed before the tree was created; only ignored paths the goals cite were copied; no `GOAL.md` or `measure.sh` was modified; the launch line names `pursue-goal` for one goal, `pursue-goals {BARE} …` for several.
 - [ ] `worktree_setup_command`, when declared, ran after seeding and its failure stopped the handoff; `worktree_env_command`, when declared, is inside the printed launch line.
-- [ ] For `--teardown`: uncommitted or unpushed work stopped it; only `{WT_ID}-`-prefixed images were removed; no `--force`, no `rm -rf`; the branch was left alone.
+- [ ] For `--teardown`: uncommitted work, commits neither pushed nor merged, or an unexplained gitignored file stopped it before anything was removed; no value of an env file was printed; only `{WT_ID}-`-prefixed images were removed; no `--force`, no `rm -rf`; the branch was left alone.
