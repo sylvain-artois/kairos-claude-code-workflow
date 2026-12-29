@@ -964,6 +964,15 @@ AU=$(sh "$DOC" audit "$K" api)
 chk "audit names a dead link   " "$(printf '%s\n' "$AU" | grep -c '^DEAD-LINK api/docs/reference/gone.md')" "1"
 chk "audit names an orphan page" "$(printf '%s\n' "$AU" | grep -c 'orphan.md  ORPHAN')" "1"
 chk "an indexed page is neither" "$(printf '%s\n' "$AU" | grep 'crawl.md' | grep -c ORPHAN)" "0"
+awk 'BEGIN{for(i=0;i<600;i++)printf "x"; print ""}' > "$K/api/docs/reference/crawl.md"
+chk "a 600-byte line is accepted" "$(sh "$DOC" audit "$K" api | grep -c LONG-LINES)" "0"
+awk 'BEGIN{for(i=0;i<601;i++)printf "x"; print ""}' >> "$K/api/docs/reference/crawl.md"
+chk "a longer one is reported   " "$(sh "$DOC" audit "$K" api | sed -n 's/.*crawl.md  LONG-LINES //p')" "(1 over 600 bytes, longest 601)"
+# The skills read the page format out of the reference page by its headings.
+for s in docs-update spec; do
+  X=$(sed -n "s/^sed -n '\(.*\)' .*documentation.md\"$/\1/p" "$ROOT/skills/$s/SKILL.md")
+  chk "$s finds the page format" "$(sed -n "${X:-/^$/d}" "$ROOT/docs/reference/documentation.md" | grep -c 'WHEN')" "1"
+done
 
 printf '# api\n\n## API\n\n| a | b |\n|---|---|\n| GET /x | list |\n| same | row |\n\n## Contracts\n\nWHEN a\nTHEN b\n| same | row |\n' > "$K/api/spec.md"
 rm -f "$K/api/docs/reference/"*.md; git -C "$K" add -A; git -C "$K" commit -qm inline

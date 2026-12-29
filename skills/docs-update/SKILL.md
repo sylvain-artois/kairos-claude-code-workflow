@@ -42,31 +42,22 @@ Hold `DOCS-DIR`, `SPEC` and `PAGE-BUDGET`.
 
 ## Phase 2 — Write the pages
 
-A page is **reference** documentation, in the [Diátaxis](https://diataxis.fr) sense: it describes, accurately and completely, and does not teach or argue.
+**Read the page format first.** It says what a page holds, in what order, and how it reads:
+
+```bash
+sed -n '/^## Page format/,/^## Replacing/p' "${CLAUDE_PLUGIN_ROOT}/docs/reference/documentation.md"
+```
+
+Then, for this diff:
 
 - **One page per domain of the service** (`crawl.md`, `billing.md`), never per goal, per story or per kind of fact. A page holds everything about its domain: routes, tables, settings, behavior, limits.
 - **Rewrite in place.** Correct the sentence that is now false. Do not add a second one after it. Remove what the diff removed.
+- **Never grow a cell or a sentence to fit a new fact.** That is how a page becomes unreadable, one delivery at a time. A cell that would pass 300 characters becomes prose or a list under its own heading. When the passage you must correct is already that dense, rewrite that passage in the format; leave the rest of the page.
 - **No history**: no "since", "now", "was", no goal or story id, no date.
-- **Point, don't copy.** When the project already has a machine-readable source — an OpenAPI file, a schema, an `.env.example` — link to it and write only what it cannot say.
-- **Behavior as `WHEN … THEN …`** when a condition decides the outcome; a table when several things share the same fields; a short sentence otherwise. Cite a source file where it helps the reader find the code.
 - **Only what the diff supports.** You may read the code around it to state a fact correctly. You may not document the rest of the service on the way. Unsure whether an existing statement still holds → leave it, and report it.
 - **Text you cannot explain from the code** — a rationale, a warning someone wrote by hand — stays.
 
-Page shape:
-
-```markdown
-# Crawl
-
-> Reads a site's pages, respects its robots rules, and stores what it read.
-
-## Behavior
-## Endpoints
-## Data
-## Settings
-## Limits
-```
-
-Only the sections that apply, in the order that serves the domain.
+A filled-in page: `${CLAUDE_PLUGIN_ROOT}/docs/examples/docs-page-example.md`.
 
 **New domain** → a new page in `DOCS-DIR`, kebab-case. **A page past `PAGE-BUDGET`** → split it along a seam a reader would recognize, and update the index. Never shorten by dropping a true fact.
 
@@ -88,7 +79,7 @@ Only the sections that apply, in the order that serves the domain.
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" audit {WORK} {service.path}
 ```
 
-Fix every `DEAD-LINK` and `ORPHAN` you caused. You do **not** commit. Return at most ten lines, the verdict first:
+Fix every `DEAD-LINK`, `ORPHAN` and `LONG-LINES` you caused. Long lines that were there before are not yours: name the page in your report. You do **not** commit. Return at most ten lines, the verdict first:
 
 ```
 UPDATED | UNCHANGED | ERROR: {reason}
@@ -102,4 +93,4 @@ Unsure: {statement left as it was, and why} | none
 - [ ] Only files under `DOCS-DIR` and the `## Documentation` section of `{SPEC}` changed; no commit.
 - [ ] No page mentions a goal, a story, a date, or how things used to be.
 - [ ] Names the diff removed no longer appear in `DOCS-DIR`.
-- [ ] `audit` shows no dead link and no orphan page.
+- [ ] `audit` shows no dead link, no orphan page, and no long line this change added.

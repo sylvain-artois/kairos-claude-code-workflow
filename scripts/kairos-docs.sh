@@ -4,7 +4,7 @@
 #   kairos-docs.sh resolve   <tree> <service path>         how this service is documented
 #   kairos-docs.sh begin     <tree>                        note what is pending before a docs step
 #   kairos-docs.sh check     <tree>                        did that step write only docs?
-#   kairos-docs.sh audit     <tree> <service path>         page sizes, dead links, orphan pages
+#   kairos-docs.sh audit     <tree> <service path>         page sizes, long lines, dead links, orphan pages
 #   kairos-docs.sh lost      <tree> <service path> <ref>   lines of the spec at <ref> found nowhere now
 #   kairos-docs.sh oversized <tree>                        specs past three times their budget
 #
@@ -117,6 +117,10 @@ audit)
   pages "$D" | while IFS= read -r f; do
     n=$(wc -c < "$WORK/$f" | tr -d ' '); flag=""
     [ "$n" -gt "$B" ] && flag="  OVERSIZED (budget $B)"
+    # Bytes, not characters: awk does not agree with itself on those from one system to the next.
+    long=$(LC_ALL=C awk 'length($0) > 600 { n++; if (length($0) > m) m = length($0) }
+      END { if (n) printf "%d over 600 bytes, longest %d", n, m }' "$WORK/$f")
+    [ -n "$long" ] && flag="$flag  LONG-LINES ($long)"
     printf '%s\n' "$LINKS" | grep -qxF "$f" || flag="$flag  ORPHAN (not in the index)"
     printf 'page %s bytes  %s%s\n' "$n" "$f" "$flag"
   done

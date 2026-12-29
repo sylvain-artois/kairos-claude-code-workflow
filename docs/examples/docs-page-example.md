@@ -1,17 +1,24 @@
 # Analyses
 
-> Lists a business's analyses, shows one in full, and exports the history.
+> An analysis scores how visible a business is, from what the crawler read. The dashboard lists analyses, shows one in full, and exports them.
 
-## Behavior
+Collecting the pages is `acme_api`'s work; the dashboard only asks for it.
 
-**WHEN** a procedure is called without a valid session
-**THEN** it returns `UNAUTHORIZED` before any database access.
+## How it works
 
-**WHEN** `crawl.trigger` is called for a business the user does not belong to
-**THEN** it returns `FORBIDDEN`, and nothing is forwarded to `acme_api`.
+1. A member of the business opens the list, or asks for a new crawl.
+2. The dashboard forwards the request to `acme_api`, which crawls the site and writes the analysis.
+3. The page polls the status every 30 s and shows the analysis once it is ready.
 
-**WHEN** the server cannot reach `acme_api` within 2 s
-**THEN** the analysis page shows the last rendered snapshot under a "stale data" banner.
+## Who may see what
+
+Every procedure needs a valid session. Without one it returns `UNAUTHORIZED`, before any database access.
+
+A user sees the businesses they are a member of (`business_members`). **WHEN** `crawl.trigger` is called for another business **THEN** it returns `FORBIDDEN`, and nothing is forwarded.
+
+## When the API is slow
+
+**WHEN** `acme_api` does not answer within 2 s **THEN** the page shows the last rendered snapshot, under a "stale data" banner.
 
 ## Procedures
 
@@ -19,15 +26,22 @@
 |---|---|---|
 | `analysis.list` | query | the business's analyses, paginated |
 | `analysis.byId` | query | one analysis with its full breakdown |
-| `crawl.trigger` | mutation | forwards a crawl request to `acme_api` |
+| `crawl.trigger` | mutation | an acknowledgement; the crawl runs in `acme_api` |
 
 ## Data
 
-`analysis_runs` is owned by `acme_api`; the dashboard only reads it. Membership comes from `business_members`.
+`acme_api` owns `analysis_runs`. The dashboard never writes to it. Columns are in `src/db/schema.ts`.
 
-The export action writes `public/exports/{business_id}/{date}.csv`, kept for 7 days.
+The export writes `public/exports/{business_id}/{date}.csv`, kept for 7 days.
 
 ## Limits
 
-- Status is polled every 30 s; there is no push channel.
+- There is no push channel: a new analysis can take 30 s to appear.
 - Pagination is offset-based and slows down past about 10,000 rows per business.
+
+## Code
+
+| Part | Where |
+|---|---|
+| Procedures | `src/server/routers/analysis.ts` |
+| Snapshot and banner | `src/app/analyses/snapshot.ts` |

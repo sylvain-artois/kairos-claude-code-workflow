@@ -57,7 +57,8 @@ All of them run from the main clone. [Guide](../how-to/use-worktrees.md).
 | `/kairos:spec` | Audits every service's documentation. Changes nothing |
 | `/kairos:spec {service} split` | Moves inline documentation into pages |
 | `/kairos:spec {service} backfill` | Documents a service from its code |
-| `/kairos:spec {service} compact [{page}]` | Tidies one page |
+| `/kairos:spec {service} compact {page}` | Rewrites one page in the page format, checked against the code |
+| `/kairos:spec {service} compact all` | Rewrites every page, after a pilot you approve |
 | `/kairos:sync-pm [--dry-run]` | Brings GitHub in line with the stories |
 | `/kairos:release {version}` | Writes the release note, commits, tags, and pushes per `push_mode` |
 

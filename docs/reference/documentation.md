@@ -28,10 +28,30 @@ All in the service's `spec.md`, all optional.
 
 Plain Markdown, **reference** pages in the sense of [Diátaxis](https://diataxis.fr): they describe what is, and neither teach nor argue. Any site generator reads them (MkDocs, Docusaurus, Starlight), and so does a browser on your git host.
 
+**What a page holds**
+
 - One page per domain, never per goal or story.
-- The present state only. History is in git.
-- What a machine-readable source already says (OpenAPI, a schema, `.env.example`) is linked, not copied.
-- Tutorials, how-to guides and explanations are yours to write. They cannot be derived from a diff.
+- The present state only: no "since", no goal or story id, no decision date. History is in git.
+- What a machine-readable source already says (OpenAPI, a database schema, `.env.example`) is linked, not copied. The page keeps what that source cannot say: what a row means, who writes it, what is never deleted.
+- Internal names only when a reader needs them: an entry point, an error seen in a log. A short "Code" table at the end says which file holds what.
+
+**In what order**
+
+1. The title, then one or two plain sentences for someone who does not know this part.
+2. How it works, in the order things happen. Numbered steps when it is a sequence.
+3. The rules, by topic, each under a heading that names the topic.
+4. Then endpoints, commands, data, settings, limits, code: only the sections that apply.
+
+**How it reads**
+
+- Short sentences, one idea each. A term is defined where it first appears.
+- A table is for things that share the same fields, with short cells: aim under 150 characters, never over 300. Longer text goes under its own heading. A JSON answer becomes a small table of fields and meanings.
+- `**WHEN** … **THEN** …` only where a condition decides the outcome, in one or two sentences.
+- No line over 600 bytes. `/kairos:spec` reports the longer ones as `LONG-LINES`.
+
+**What is never dropped for the sake of length**: a route with its rights, inputs and errors; a command with its options and exit codes; a variable; a threshold; a security or privacy rule; a known limit; a reason or a warning someone wrote by hand.
+
+Tutorials, how-to guides and explanations are yours to write. They cannot be derived from a diff.
 
 See an [example page](../examples/docs-page-example.md). The index follows the link-list form of [llms.txt](https://llmstxt.org): a link, a colon, what the page answers.
 

@@ -17,6 +17,9 @@ where **Changed** says otherwise.
   source commit the flows run the service's `docs_command`: `/kairos:docs-update` by default,
   or your own slash command, a shell command, or `skip`. `/kairos:spec {service} split` moves
   an existing inline spec into pages word for word, and a script proves no line was lost.
+  `/kairos:spec {service} compact all` then rewrites them, checked against the code, after a
+  pilot page you approve. Pages follow a [format made to be read](docs/reference/documentation.md#page-format),
+  and the audit reports lines over 600 bytes.
   A spec without a `## Documentation` section behaves as before.
   ([reference](docs/reference/documentation.md))
 - **`security_level: standard | elevated | hardened`.** The higher levels add
