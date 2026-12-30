@@ -40,7 +40,7 @@ When a skill describes a command instead of giving it, the agent writes its own,
 ### Unattended runs stop on things a person would wave through
 
 - A blocked story ends the orchestrator's turn on a question. This is on purpose: an earlier version fixed its own blocked stories and once rewrote an acceptance criterion to match the code. The cost is that a run with nobody watching simply stops. An explicit, opt-in "fix once" mode is designed but not written, and the no-user case has not been measured since the fix.
-- The goal flow now has an opt-in answer, `autonomy: delegated` ([table](reference/goals.md)). It has not been through a real run, and the story flow has nothing like it.
+- The goal flow now has an opt-in answer, `autonomy: delegated` ([table](reference/goals.md)). It has delivered chains of goals overnight on one real project; parking a goal in the middle of a chain has not been confirmed by a measured run. The story flow has nothing like it.
 - Claude Code's auto-mode classifier refuses a container-isolated test command until you add an `allow` rule, so the test gate blocks at the exact moment test isolation is done right. [Permissions](reference/permissions.md) lists the rules; Kairos does not propose them for you yet.
 - If your project regenerates files from story statuses and tests their freshness, the tests go red until the derive command has run. It runs after the test gate, not before.
 

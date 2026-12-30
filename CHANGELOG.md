@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing here has been through a real run yet. Defaults keep the behavior of 2.3.0, except
-where **Changed** says otherwise.
+Defaults keep the behavior of 2.3.0, except where **Changed** says otherwise.
+
+Real goal runs on a real project used these changes, among them an overnight `delegated` chain:
+two goals delivered in 2 h 43 with nobody watching. Documentation in pages, `docs-update`, the
+three readers in parallel and the single full suite per round were all used there. Not yet
+confirmed by a measured run: the `elevated` and `hardened` security levels, a goal parked in the
+middle of a chain, a contract changed during a run, and the log a `FAIL` names.
 
 ### Added
 
