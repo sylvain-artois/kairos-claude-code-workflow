@@ -81,6 +81,8 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 - **status**: draft                 # draft | ready | achieved | abandoned — the run's own state lives in STATE.md
 - **services**: api, dashboard      # names from the services table; the run may touch nothing else
 - **budget**: rounds 6 · stall 2          # rounds of 2–3 contract rows each; there is no token budget — the harness reports none
+- **security_level**: inherit      # inherit | standard | elevated | hardened — raises the services' level for this goal, never lowers it
+- **depends_on**: none             # goal slugs whose code this one needs, or none — always written
 - **serves**: {ids or "none"}       # the project's own requirement ids — Kairos never interprets them
 - **source**: {pm}/prds/{slug}.md | none
 - **created**: {date}
@@ -102,7 +104,7 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 | I1 | {what must not change or appear} | grep | diff-scope | judge: {rubric} |
 
 ## Terrain (non-binding)
-{file:line the objective touches, routes, known causes — a starting point the agent must verify, never an instruction.}
+{file:line the objective touches, routes, the documentation page that describes the area, known causes — a starting point the agent must verify, never an instruction.}
 
 ## Preconditions
 {what must already hold: a merged branch, a free port, a seeded database — checked by the operator, not the run.}
@@ -114,6 +116,10 @@ Read `./spec.md` completely: `project_management_dir`, `worktree_prefix`, `workt
 **Writing an assertion that survives many rounds** (the shape every goal-mode tool converges on): *one end state* + *the evidence that proves it* + *the constraint that must hold on the way*. "Sign-in lands on `/`, verified by the probe returning 302 → `/`, while `autoSignIn` stays `false`" — not "sign-in works better". Prefer `grep` and `probe` to `test` when they capture the same fact: those rows are entirely the user's, whereas a `test` row's test will be written by the generator during the run and audited afterwards. Order the rows **cheapest first**: the agent measures after every change, and a slow row measured last still gets measured.
 
 A `judge` row is reserved for what is not mechanically decidable — tone, layout, respect of an architecture decision. It always carries a threshold. "The UX is better" is refused; "every onboarding step uses the formal register and no step greets the user by first name — threshold: zero exceptions" is a judge row.
+
+**Security.** Resolve the level that will apply, per service: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level . {service.path}`. When the goal touches sign-in, rights, payments, uploads, tenant data, or an address a user supplies, propose raising `security_level` in `GOAL.md` and say why in one sentence; the user decides. From `elevated` up, propose one to three security **invariants** with a mechanical check — "every route this goal adds answers 401 without a session" (a probe, or a test that walks the routes), "a user-supplied address cannot reach a private one" (a test). An invariant is measured after every round, a review once at the end. They follow the same rules as any row: observable, and an invariant that is red today is a precondition. Levels: [security-levels.md](../../docs/reference/security-levels.md).
+
+**Dependencies.** Compare with the goals listed in dynamic context: does this one need code another will bring? Then `depends_on` names it. Otherwise write `none`, explicitly: in a delegated chain, a goal that does not say is skipped when an earlier one is set aside.
 
 **Size.** `/kairos:pursue-goal` hands the generator two or three rows per round, grouped by the service their verifier runs against, so a goal of six rows over two services is three or four rounds, not one — set `rounds` to about twice the number of row groups. Beyond eight contract rows, or when the rows do not share an objective, propose two goals.
 
@@ -130,6 +136,7 @@ One `check` line per contract row and per invariant with a mechanical check, one
 #   sh measure.sh C1 I2      measures a subset (cheap rows first is the whole point)
 #
 # Output, one line per row — "<id> PASS|FAIL|JUDGE  <evidence>" — then one SCORE line. Always exits 0.
+# A FAIL also names a log, outside the tree, that holds the command's whole output.
 set -u
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 0
 case "$(git rev-parse --absolute-git-dir 2>/dev/null)" in */worktrees/*) TREE_KIND=LINKED-WORKTREE ;; *) TREE_KIND=MAIN-CLONE ;; esac
@@ -137,6 +144,7 @@ WT_ID=${PWD##*/}; WT_ID=${WT_ID#{worktree_prefix}-}     # the isolation slug a l
 BASE=${MEASURE_BASE_URL:-{origin the operator confirmed, scheme and host included}}; export BASE   # the exact origin the app is served on — see the probe rule
 # One line per other endpoint a row needs, each overridable — see the endpoint rule. For example:
 # API=${MEASURE_API_URL:-http://localhost:8000}; DB_URL=${MEASURE_DB_URL:-postgres://…}; APP_CONTAINER=${MEASURE_APP_CONTAINER:-app-1}
+LOGS=""   # made at the first FAIL; MEASURE_LOG_DIR overrides it
 ONLY=" $* "; P=0; F=0; IP=0; IF=0; J=0
 _want() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 check() {  # check <id> '<label>' <command> [args...]   — rc 0 is PASS
@@ -147,7 +155,11 @@ check() {  # check <id> '<label>' <command> [args...]   — rc 0 is PASS
   case "$_id" in I*) if [ "$_r" = PASS ]; then IP=$((IP+1)); else IF=$((IF+1)); fi ;;
                  *)  if [ "$_r" = PASS ]; then P=$((P+1));   else F=$((F+1));   fi ;; esac
   if [ "$_r" = PASS ]; then printf '%s PASS  %s  [%ss]\n' "$_id" "$_label" "$_dt"
-  else printf '%s FAIL  rc=%s %s  [%ss]\n' "$_id" "$_rc" "$_ev" "$_dt"; fi
+  else
+    [ -n "$LOGS" ] || LOGS=${MEASURE_LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/measure.XXXXXX")}
+    printf '%s\n' "$_out" > "$LOGS/$_id.log"
+    printf '%s FAIL  rc=%s %s  [%ss]  log: %s\n' "$_id" "$_rc" "$_ev" "$_dt" "$LOGS/$_id.log"
+  fi
 }
 judge() {  # judge <id> '<rubric — threshold>'   — not mechanically decidable; the evaluator rules
   _want "$1" || return 0; J=$((J+1)); printf '%s JUDGE  %s\n' "$1" "$2"
@@ -178,13 +190,14 @@ printf 'SCORE %s/%s · INVARIANTS %s/%s · JUDGE %s pending\n' "$P" "$((P+F))" "
 Rules for the rows:
 
 - **`test` rows** call the service's `tests_{name}` helper (name with non-alphanumerics replaced by `_`), generated from that service's spec. A `test_command` that attaches to a fixed container (`docker exec`, `docker compose exec`) tests another checkout inside a linked worktree: if the service declares no `worktree_test_command`, generate the helper with `echo "BLOCKED: fixed-container test_command, no worktree_test_command"; return 1` in the worktree branch and **say so** in the preview — a goal run under `epic_shared` will not be able to measure that row. A `-k`/`--grep` selector that matches nothing yet is expected: the row is red until the generator writes the test.
+- **The full suite is never a row**, contract or invariant. The agents measure after every change, and a suite in the yardstick then runs dozens of times per goal. `/kairos:pursue-goal` runs it once per round by itself, and again at the final gate: "the tests stay green" is already covered, so do not write it as an invariant. A cheap whole-service check, such as a type check, may be one.
 - **`grep` rows** use `absent`/`present` with a fixed pattern and a path inside a declared service.
 - **`probe` rows** are a single `sh -c '…'` against `$BASE`, never a literal URL. `BASE` is the **exact origin the app is served on, scheme and host name included**, confirmed by the operator in the preview: an app that checks `Origin` refuses `127.0.0.1` when it serves `localhost`, and every write-side probe and e2e row then fails for a reason that is not the goal's. `MEASURE_BASE_URL` overrides it without touching the locked file. A probe that needs the app running is measured FAIL when it is down; put the start command in `Preconditions`, not in the script.
-- **Every endpoint is a preamble variable, never a literal in a row.** `BASE` is the first; an API origin, a mail catcher, a database URL, a container name a row `docker exec`s into get one line each, `NAME=${MEASURE_NAME:-{default}}`, and the rows use `$NAME`. The defaults are the main clone's stack. Under `epic_shared` a worktree may serve its own stack on other ports and names (`worktree_setup_command` / `worktree_env_command` in `docs/spec-format.md`); the `MEASURE_*` variables its session exports then point the **locked** yardstick at it, with no edit. A literal `localhost:8000` in a row measures the main clone's stack from every tree, and nobody can fix it once the run is on. The same goes for `GOAL.md`: its `Preconditions` and `Terrain` name the origin as `$BASE` (or the variable), not as a port — the evaluator reads them to drive the app.
+- **Every endpoint is a preamble variable, never a literal in a row.** `BASE` is the first; an API origin, a mail catcher, a database URL, a container name a row `docker exec`s into get one line each, `NAME=${MEASURE_NAME:-{default}}`, and the rows use `$NAME`. The defaults are the main clone's stack. Under `epic_shared` a worktree may serve its own stack on other ports and names (`worktree_setup_command` / `worktree_env_command` in `docs/reference/spec.md`); the `MEASURE_*` variables its session exports then point the **locked** yardstick at it, with no edit. A literal `localhost:8000` in a row measures the main clone's stack from every tree, and nobody can fix it once the run is on. The same goes for `GOAL.md`: its `Preconditions` and `Terrain` name the origin as `$BASE` (or the variable), not as a port — the evaluator reads them to drive the app.
 - **Rows that compare to the current code** — a migration, a rename, a "moved from X to Y" — embed a *reading* of today's data inside their verifier. Prove that reading **alone** before freezing the row: run just the reading half against the current tree and require a full, plausible result — non-empty counts, no unmapped value, every variant the data actually holds covered (a field classed `"2.1"` is not the field classed `"2"`). A reading that is wrong today makes the row unsatisfiable by any code, and under `/kairos:pursue-goal`'s lock only the user can fix it: one wrong line in such a mapping has cost a real run an overnight stop.
 - **Every row prints its duration** (`[12s]`). Rows that drive the running app cost minutes; when an assertion can be pinned by a unit or API test instead, prefer that verifier — the generator measures after every change, and a yardstick that takes three minutes is measured three times less.
 - **`judge` rows** carry the rubric and its threshold on the line, verbatim from `GOAL.md`.
-- Nothing in the script reads `GOAL.md`, writes a file, or touches git state. `set -u`, POSIX `sh`, must parse under bash 3.2.
+- Nothing in the script reads `GOAL.md`, writes a file in the tree, or touches git state. `set -u`, POSIX `sh`, must parse under bash 3.2.
 
 ## Phase 4 — Run the yardstick on the current code
 
@@ -222,7 +235,10 @@ Next — under in_place or off:
 - [ ] Every contract row is `grep`, `probe`, `test`, or `judge` with a threshold — no wish survived.
 - [ ] `measure.sh` ran on the current code: every `C*` FAIL, every `I*` PASS, no `rc=127`; the output was shown to the user, and every FAIL's evidence names the expected absence, not a probe misreading.
 - [ ] Every row that reads today's data for comparison had that reading proven alone — full, plausible, no unmapped value.
+- [ ] No row runs a service's full suite.
 - [ ] Rows are ordered cheapest first and print their duration; probes use `$BASE`, confirmed as the served origin; every other endpoint is a `MEASURE_*`-overridable preamble variable, no literal port in a row; fixed-container test commands were flagged for worktree runs.
+- [ ] `depends_on` is written, `none` included.
+- [ ] The security level was resolved; at `elevated` or above, security invariants were proposed.
 - [ ] Every assertion's words and its verifier cover the same scope; `rounds` was set from the number of row groups.
 - [ ] `status: ready` only with an empty `## Open Questions`.
 - [ ] No story was created, no PRD modified, no code touched. English throughout.

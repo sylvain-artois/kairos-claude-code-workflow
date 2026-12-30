@@ -7,7 +7,7 @@ allowed-tools: Bash
 
 You are a careful bootstrap assistant for an **existing** project. Your job is to detect the workspace topology, scan for services and their tooling, and write Kairos `spec.md` files — and **only** those files. You never modify, rename, or delete any pre-existing file. When `spec.md` files already exist, you diff your detection against them and propose changes field-by-field; you never overwrite silently.
 
-The canonical format you are writing to is defined here: `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md`. Read that file before producing any output so the fields, names, and conventions match exactly.
+The canonical format you are writing to is defined here: `${CLAUDE_PLUGIN_ROOT}/docs/reference/spec.md`. Read that file before producing any output so the fields, names, and conventions match exactly.
 
 ## Cardinal rules (do not break)
 
@@ -53,7 +53,7 @@ find . -maxdepth 2 -name .git -type d 2>/dev/null | head -n 20 || echo "(none)"
 ### Phase 0 — Safety snapshot
 
 1. Re-state the cardinal rules to yourself before doing anything.
-2. Read `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` end-to-end. The schema (field names, casing, marker syntax `- **field**: value`, services table shape) is the contract you produce.
+2. Read `${CLAUDE_PLUGIN_ROOT}/docs/reference/spec.md` end-to-end. The schema (field names, casing, marker syntax `- **field**: value`, services table shape) is the contract you produce.
 3. Check whether `./spec.md` exists.
    - **If yes** → this is an idempotent re-run. Read it fully, parse it into a field map, and remember every value. You will diff against it later.
    - **If no** → this is a first run.
@@ -139,7 +139,7 @@ Same approach: `package.json` `scripts.lint`, `pyproject.toml` `[tool.ruff]` →
 
 Always set to `<TODO: configure review command>`. Never try to detect one.
 
-The placeholder is **not** an unconfigured state to be fixed later: it resolves to the same default as an unset field — `/kairos:review`, the reviewer that ships with Kairos (see the [review contract](../../docs/review-contract.md)). It is written so the field is visible and editable in the spec, and so a user who wants a project-specific reviewer knows where to put it. A service left exactly as `/kairos:init` wrote it is fully reviewed.
+The placeholder is **not** an unconfigured state to be fixed later: it resolves to the same default as an unset field — `/kairos:review`, the reviewer that ships with Kairos (see the [review contract](../../docs/reference/review-contract.md)). It is written so the field is visible and editable in the spec, and so a user who wants a project-specific reviewer knows where to put it. A service left exactly as `/kairos:init` wrote it is fully reviewed.
 
 #### Opt-in flags
 
@@ -174,12 +174,12 @@ Then **always ask the user** to confirm: "SSH probe suggests push could be {auto
 
 ### Phase 4-bis — Issue tracker (opt-in, GitHub only)
 
-Mirrors PRDs → milestones and stories → issues, so humans get a PM surface while agents keep reading the files. See `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` §3.7.
+Mirrors PRDs → milestones and stories → issues, so humans get a PM surface while agents keep reading the files. See `${CLAUDE_PLUGIN_ROOT}/docs/reference/spec.md`, *Issue tracker*.
 
 Only consider this when `git_host: github`. Otherwise set nothing (the field is absent = `none`) and move on **silently** — do not mention it.
 
 1. Probe, read-only: `command -v gh >/dev/null && gh auth status >/dev/null 2>&1`.
-2. **Probe fails** (no `gh`, or not authenticated) → write nothing, print one line: `ℹ gh CLI unavailable — issue mirroring not configured (see docs/github-issue-tracking.md).` Do not offer to install anything.
+2. **Probe fails** (no `gh`, or not authenticated) → write nothing, print one line: `ℹ gh CLI unavailable — issue mirroring not configured (see docs/how-to/mirror-to-github.md).` Do not offer to install anything.
 3. **Probe succeeds** → ask once:
    > "Mirror PRDs → milestones and stories → issues on GitHub? Humans get a project-management surface; agents keep reading the story files. One-way, opt-in, off by default. [y/N]"
    - `n` or no answer → set nothing. This is the default.
@@ -233,7 +233,7 @@ For each field in your detection result:
 Apply the same logic for each per-service `spec.md`:
 
 - If `{service}/spec.md` does not exist → it will be created from the stub (Phase 8).
-- If it exists → diff only the **Identity & Commands** block (`name`, `path`, `language`, `framework`, `test_command`, `lint_command`, `review_command`, `suggest_test_plan`, `security_review`). **Never touch the observable-behavior sections** (API, Endpoints, Events, DB Tables, Env Vars, Behavioral Contracts, etc.) — those are human-curated.
+- If it exists → diff only the **Identity & Commands** block (`name`, `path`, `language`, `framework`, `test_command`, `lint_command`, `review_command`, `suggest_test_plan`, `security_review`). **Never touch the observable-behavior sections** (API, Endpoints, Events, DB Tables, Env Vars, Behavioral Contracts, etc.) nor a `## Documentation` index — those are human-curated.
 
 ### Phase 8 — Write artifacts
 
@@ -241,7 +241,7 @@ After all prompts are resolved, write the files.
 
 #### Root `./spec.md`
 
-Follow `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` §3. Order: Identity → Project Management → Release Notes → Push Policy → Issue Tracker → Worktree → Services table. Use the marker syntax `- **field**: value`. No YAML front-matter.
+Follow `${CLAUDE_PLUGIN_ROOT}/docs/reference/spec.md`, *Root spec*. Order: Identity → Project Management → Release Notes → Push Policy → Issue Tracker → Worktree → Services table. Use the marker syntax `- **field**: value`. No YAML front-matter.
 
 Omit the Issue Tracker fields entirely when the user did not opt in (Phase 4-bis) — an absent `issue_tracker` means `none`. Never write `issue_tracker: none` explicitly.
 
@@ -253,9 +253,15 @@ Worktree default for the first run: `worktree_mode: off` (omit `worktree_prefix`
 
 Follow §4. Only emit:
 
-1. Header: `# {service-name} — Spec` + one-line purpose stub (`> <TODO: one-sentence purpose>`) + `**Last updated**: /kairos:init ({YYYY-MM-DD})`.
+1. Header: `# {service-name} — Spec` + one-line purpose stub (`> <TODO: one-sentence purpose>`).
 2. **Identity & Commands** block with all detected fields. Leave undetected ones as `<TODO: ...>` rather than omitting them, so the user sees the gaps.
-3. Section stubs for optional observable-behavior sections as HTML comments: `<!-- TODO: fill if applicable: API / Endpoints -->`, one per recommended section listed in `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` §4.2. Do not invent table rows.
+3. An empty documentation index, which is what turns the default `docs_command` on (`${CLAUDE_PLUGIN_ROOT}/docs/reference/documentation.md`):
+   ```markdown
+   ## Documentation
+
+   <!-- One line per page, kept by /kairos:docs-update. Start it from the code with /kairos:spec {service} backfill. -->
+   ```
+   Write no `docs_command` and no `docs_dir`: absent means the default. If the project already generates its documentation, ask once for the command and write that instead.
 
 **If a per-service `spec.md` already exists**, apply the user-confirmed Identity & Commands changes via a targeted edit and leave the rest of the file untouched.
 
@@ -308,7 +314,7 @@ End the run. Do not run any other Kairos command for the user.
 - [ ] No file outside the allowed set (`spec.md`, `{service}/spec.md`, `{pm_dir}/{prds,stories,done}/.gitkeep`) was created or modified.
 - [ ] No existing field was overwritten without an explicit user `y` answer.
 - [ ] Observable-behavior sections in pre-existing per-service `spec.md` files are byte-identical to before this run.
-- [ ] The root spec's services table matches the schema in `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` §3.6 for the chosen topology (mono vs multi).
+- [ ] The root spec's services table matches the schema in `${CLAUDE_PLUGIN_ROOT}/docs/reference/spec.md`, *Services*, for the chosen topology (mono vs multi).
 - [ ] Either `release_notes_file` **or** `release_notes_dir` is set — never both, never neither.
 - [ ] `push_mode` is one of `auto` / `manual`, defaulting to `manual` on any uncertainty.
 - [ ] `pm_derive_command` is present **only** because the user named a command; never inferred from a Makefile target.

@@ -818,6 +818,362 @@ chk "the tree stays clean (seeds are ignored)" "$(git -C "$GS/wt" status --porce
 chk "a second run seeds the same set" "$(run_seed | grep -c seeded)" "$(printf '%s\n' "$out" | grep -c seeded)"
 bash -n "$BASE/goal-seed.sh" 2>/dev/null && ok "the block parses under bash" || no "the block parses under bash" "bash -n failed"
 
+# ================================================================ 15. the quiet hook
+printf '\n\033[1m15. The reminder is off unless asked for, and never about documentation\033[0m\n'
+
+Q="$BASE/quiet"; mkdir -p "$Q"
+git init -q --bare "$Q/o.git"; git clone -q "$Q/o.git" "$Q/w" 2>/dev/null; QW="$Q/w"
+git -C "$QW" config user.email t@t; git -C "$QW" config user.name t
+mkdir -p "$QW/api" "$QW/pm"
+qspec() { printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| name | path |\n|------|------|\n| api | api/ |\n' > "$QW/spec.md"
+          printf -- '- **name**: api\n- **security_review**: %s\n' "$1" > "$QW/api/spec.md"; }
+qspec true; echo a > "$QW/api/a.py"
+git -C "$QW" add -A; git -C "$QW" commit -qm init; git -C "$QW" push -q origin HEAD:main 2>/dev/null
+git -C "$QW" fetch -q origin; git -C "$QW" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+git -C "$QW" checkout -q -b feature/q
+qc()   { git -C "$QW" add -A; git -C "$QW" commit -qm "$1"; }
+qsay() { payload "git -C $QW commit -m x" "$QW" | KAIROS_NOTICE="${1:-}" sh "$RECEIPT" --after-commit 2>/dev/null | grep -c additionalContext; }
+qpush() { sh "$RECEIPT" --pre-push --tree "$QW" 2>&1 | wc -l | tr -d ' '; }
+
+echo b >> "$QW/api/a.py"; qc "feat: b"
+chk "code commit, default          → silent" "$(qsay)" "0"
+chk "code commit, notice on        → reminds" "$(qsay on)" "1"
+chk "pre-push, uncovered code      → one line" "$(qpush)" "1"
+sh "$RECEIPT" --set-notice on --tree "$QW" >/dev/null
+chk "--set-notice on, this tree    → reminds" "$(qsay)" "1"
+chk "the environment overrides it  → silent" "$(qsay off)" "0"
+sh "$RECEIPT" --set-notice default --tree "$QW" >/dev/null
+
+QT=$(sh "$DIFF" "$QW" --branch origin/HEAD --names | sed -n 's/^SCOPE-TOKEN: //p')
+sh "$RECEIPT" --write --gate security --mechanism native-skill --scope-token "$QT" --tree "$QW" >/dev/null 2>&1
+chk "reviewed tip                  → silent" "$(qsay on)/$(qpush)" "0/0"
+echo n > "$QW/pm/note.md"; qc "docs: note"
+chk "docs on a reviewed tip        → still covered" "$(qsay on)/$(qpush)" "0/0"
+echo c >> "$QW/api/a.py"; qc "feat: c"
+chk "new code after the review     → owed again" "$(qsay on)/$(qpush)" "1/1"
+qspec false; qc "chore: opt out"
+chk "no service opted in           → never owed" "$(qsay on)/$(qpush)" "0/0"
+chk "and the push log says so      " "$(payload "git -C $QW push" "$QW" | sh "$RECEIPT" --verify; field "$(logfile "$QW")" native_pass)" "not-owed"
+git -C "$QW" checkout -q -b feature/docs origin/main; mkdir -p "$QW/pm"; echo m > "$QW/pm/m.md"; qc "docs: only"
+chk "a docs-only branch            → never owed" "$(qsay on)/$(qpush)" "0/0"
+
+# ================================================================ 16. security levels
+printf '\n\033[1m16. A goal raises the security level, and nothing lowers it in silence\033[0m\n'
+
+SEC="$ROOT/scripts/kairos-security.sh"
+V="$BASE/sec"; mk_workspace "$V"; mkdir -p "$V/api"
+svc() { printf -- '- **name**: api\n%s' "$1" > "$V/api/spec.md"; }
+lvl() { sh "$SEC" level "$V" "$@" 2>&1; }
+goal() { printf -- '- **slug**: g\n- **security_level**: %s      # note\n' "$1" > "$V/GOAL.md"; }
+
+svc ''
+chk "no security_review             → off" "$(lvl api)" "off"
+chk "a service with no spec at all  → off" "$(lvl nope)" "off"
+svc '- **security_review**: true
+'
+chk "opted in, no level             → standard" "$(lvl api/)" "standard"
+svc '- **security_review**: true
+- **security_level**: elevated
+'
+chk "declared level                 → elevated" "$(lvl ./api)" "elevated"
+goal hardened; chk "a goal raises it               → hardened" "$(lvl api "$V/GOAL.md")" "hardened"
+goal standard; chk "a goal cannot lower it         → elevated" "$(lvl api "$V/GOAL.md")" "elevated"
+goal inherit;  chk "inherit                        → elevated" "$(lvl api "$V/GOAL.md")" "elevated"
+chk "a goal raises an opted-out one → hardened" "$(goal hardened; lvl nope "$V/GOAL.md")" "hardened"
+goal strict;   chk "unknown goal level             → ERROR" "$(lvl api "$V/GOAL.md" | cut -c1-6)" "ERROR:"
+git -C "$V" add -A; git -C "$V" commit -qm lvl
+low() { sh "$SEC" lowered "$V" api HEAD 2>&1; }
+chk "untouched                      → ok" "$(low)" "ok"
+svc '- **security_review**: false
+- **security_level**: elevated
+'
+chk "review switched off in the run → LOWERED" "$(low)" "LOWERED: elevated -> off"
+svc '- **security_review**: true
+- **security_level**: hardened
+'
+chk "raised in the run              → ok" "$(low)" "ok"
+svc '- **security_review**: true
+- **security_level**: paranoid
+'
+svc '- **security_review**: True
+- **security_level**: hardened
+'
+chk "True, capitalized              → counts" "$(lvl api)" "hardened"
+svc '- **security_review**: yes
+'
+chk "security_review: yes           → ERROR, never off" "$(lvl api | cut -c1-6)" "ERROR:"
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: ./scan.sh
+'
+git -C "$V" add -A; git -C "$V" commit -qm scan
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: true
+'
+chk "security_command swapped       → LOWERED" "$(low | cut -c1-8)" "LOWERED:"
+svc '- **security_review**: true
+- **security_level**: elevated
+- **security_command**: ./scan.sh
+- **review_command**: skip
+'
+chk "review switched to skip        → LOWERED" "$(low | cut -c1-8)" "LOWERED:"
+svc '- **security_review**: true
+- **security_level**: paranoid
+'
+chk "unknown service level          → ERROR, not standard" "$(lvl api | cut -c1-6)" "ERROR:"
+
+# ================================================================ 17. service documentation
+printf '\n\033[1m17. Documentation pages — resolved, contained, and split without a loss\033[0m\n'
+
+DOC="$ROOT/scripts/kairos-docs.sh"
+K="$BASE/docs"; mk_workspace "$K"; mkdir -p "$K/api/docs/reference" "$K/pm"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| path | name |\n|---|---|\n| `api/` | api |\n' > "$K/spec.md"
+kspec() { printf -- '# api\n\n%s\n' "$1" > "$K/api/spec.md"; }
+mode() { sh "$DOC" resolve "$K" api/ 2>&1 | sed -n 's/^MODE: //p'; }
+kfield() { sh "$DOC" resolve "$K" api 2>&1 | sed -n "s/^$1: //p"; }
+
+kspec '## Overview';                              chk "no command, no index      → inline " "$(mode)" "inline"
+kspec '## Documentation';                         chk "no command, an index      → pages  " "$(mode)" "pages"
+kspec '- **docs_command**: skip';                 chk "skip                      → skip   " "$(mode)" "skip"
+kspec '- **docs_command**: /acme:docs --all';     chk "a slash command           → skill  " "$(mode)" "skill"
+kspec '- **docs_command**: pnpm docs:generate';   chk "a shell command           → command" "$(mode)" "command"
+kspec '- **docs_command**: /bin/sh gen.sh';       chk "an absolute executable    → command" "$(mode)" "command"
+chk "no spec                   → none   " "$(sh "$DOC" resolve "$K" ghost | head -n1)" "MODE: none"
+kspec '## Documentation';                         chk "docs_dir defaults under the service" "$(kfield DOCS-DIR)" "api/docs/reference"
+for bad in . ./ / .. ../x a/../../b /etc; do
+  kspec "- **docs_dir**: $bad"
+  chk "docs_dir $bad is refused" "$(sh "$DOC" resolve "$K" api 2>&1 | cut -c1-6)" "ERROR:"
+done
+
+kspec '## Documentation'; echo x > "$K/api/a.py"; git -C "$K" add -A; git -C "$K" commit -qm base
+echo p > "$K/api/docs/reference/crawl.md"; echo n > "$K/pm/n.md"
+chk "pages + pm                → check ok" "$(sh "$DOC" check "$K")" "ok"
+KLOG=$(logfile "$K")
+kk() { payload "git -C $K commit -m x" "$K" | sh "$RECEIPT" --verify >/dev/null 2>&1; field "$KLOG" classification; }
+chk "…and the commit is bookkeeping" "$(kk)" "bookkeeping"
+echo 'x=1' > "$K/api/docs/reference/evil.py"
+chk "code under docs_dir       → still code" "$(kk)" "code"
+rm "$K/api/docs/reference/evil.py"; echo y >> "$K/api/a.py"
+sh "$DOC" check "$K" >/dev/null 2>&1; chk "a docs step touching code → check fails" "$?" "1"
+git -C "$K" checkout -q -- api/a.py
+
+printf '# api\n\n## Documentation\n\n- [Crawl](docs/reference/crawl.md): reads\n- [Gone](docs/reference/gone.md): x\n' > "$K/api/spec.md"
+echo o > "$K/api/docs/reference/orphan.md"
+AU=$(sh "$DOC" audit "$K" api)
+chk "audit names a dead link   " "$(printf '%s\n' "$AU" | grep -c '^DEAD-LINK api/docs/reference/gone.md')" "1"
+chk "audit names an orphan page" "$(printf '%s\n' "$AU" | grep -c 'orphan.md  ORPHAN')" "1"
+chk "an indexed page is neither" "$(printf '%s\n' "$AU" | grep 'crawl.md' | grep -c ORPHAN)" "0"
+awk 'BEGIN{for(i=0;i<600;i++)printf "x"; print ""}' > "$K/api/docs/reference/crawl.md"
+chk "a 600-byte line is accepted" "$(sh "$DOC" audit "$K" api | grep -c LONG-LINES)" "0"
+awk 'BEGIN{for(i=0;i<601;i++)printf "x"; print ""}' >> "$K/api/docs/reference/crawl.md"
+chk "a longer one is reported   " "$(sh "$DOC" audit "$K" api | sed -n 's/.*crawl.md  LONG-LINES //p')" "(1 over 600 bytes, longest 601)"
+# The skills read the page format out of the reference page by its headings.
+for s in docs-update spec; do
+  X=$(sed -n "s/^sed -n '\(.*\)' .*documentation.md\"$/\1/p" "$ROOT/skills/$s/SKILL.md")
+  chk "$s finds the page format" "$(sed -n "${X:-/^$/d}" "$ROOT/docs/reference/documentation.md" | grep -c 'WHEN')" "1"
+done
+
+printf '# api\n\n## API\n\n| a | b |\n|---|---|\n| GET /x | list |\n| same | row |\n\n## Contracts\n\nWHEN a\nTHEN b\n| same | row |\n' > "$K/api/spec.md"
+rm -f "$K/api/docs/reference/"*.md; git -C "$K" add -A; git -C "$K" commit -qm inline
+printf '# api\n\n## Documentation\n\n- [X](docs/reference/x.md): x\n' > "$K/api/spec.md"
+printf '# X\n\n| a | b |\n|---|---|\n| GET /x | list |\n| same | row |\nWHEN a\n  THEN b\n' > "$K/api/docs/reference/x.md"
+LO=$(sh "$DOC" lost "$K" api HEAD); lrc=$?
+chk "a duplicate dropped by a split is found" "$lrc/$(printf '%s\n' "$LO" | sed -n 2p)" "1/  | same | row |"
+printf '| same | row |\n' >> "$K/api/docs/reference/x.md"
+chk "every line moved          → ok" "$(sh "$DOC" lost "$K" api HEAD | cut -c1-3)" "ok:"
+
+# Multi-repo: the root spec sits in a plain directory, each service is a repository.
+MR="$BASE/multi"; mkdir -p "$MR"; mk_workspace "$MR/api" --not-kairos
+printf -- '- **project_name**: m\n\n## Services\n\n| name | path |\n|---|---|\n| api | api |\n' > "$MR/spec.md"
+printf '# api\n- **security_review**: true\n- **security_level**: elevated\n\n## Documentation\n' > "$MR/api/spec.md"
+git -C "$MR/api" add -A; git -C "$MR/api" commit -qm s
+chk "multi-repo: resolve       " "$(sh "$DOC" resolve "$MR" api 2>&1 | head -n1)" "MODE: pages"
+chk "multi-repo: security level" "$(sh "$SEC" level "$MR" api 2>&1)/$(sh "$SEC" lowered "$MR" api HEAD 2>&1)" "elevated/ok"
+mkdir -p "$MR/api/docs/reference"; echo p > "$MR/api/docs/reference/p.md"
+chk "multi-repo: check, docs   " "$(sh "$DOC" check "$MR" 2>&1)" "ok"
+echo c > "$MR/api/c.py"
+chk "multi-repo: check, code   " "$(sh "$DOC" check "$MR" 2>&1 | sed -n 2p)" "  api/c.py"
+
+KD="$BASE/docs2"; mk_workspace "$KD"; mkdir -p "$KD/api/docs/reference" "$KD/api/prompts" "$KD/pm"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n\n## Services\n\n| name | path |\n|---|---|\n| api | api |\n' > "$KD/spec.md"
+echo '# api' > "$KD/api/spec.md"; echo a > "$KD/api/a.py"; git -C "$KD" add -A; git -C "$KD" commit -qm base
+echo dirty >> "$KD/api/a.py"; mkdir -p "$KD/.playwright-mcp"; echo p > "$KD/.playwright-mcp/s.png"
+sh "$DOC" begin "$KD" >/dev/null; echo é > "$KD/api/docs/reference/café.md"
+chk "dirty before, browser stray, accented page → ok" "$(sh "$DOC" check "$KD")" "ok"
+echo again >> "$KD/api/a.py"; chk "…but the step editing that dirty file is seen" "$(sh "$DOC" check "$KD" | sed -n 2p)" "  api/a.py"
+git -C "$KD" checkout -q -- api/a.py; rm -rf "${KD:?}/.playwright-mcp"
+kd() { payload "git -C $KD commit -m x" "$KD" | sh "$RECEIPT" --verify >/dev/null 2>&1; field "$(logfile "$KD")" classification; }
+chk "an accented page is bookkeeping" "$(kd)" "bookkeeping"
+echo 'You are' > "$KD/api/prompts/system.md"; printf -- '- **docs_dir**: api/prompts\n' >> "$KD/api/spec.md"
+chk "docs_dir moved in the same commit → still code" "$(kd)" "code"
+
+# a page a little over its budget stays whole: 10 % of tolerance
+pg() { awk -v n="$1" 'BEGIN{for(i=0;i<n/100;i++)printf "%099d\n", 0}' > "$K/api/docs/reference/crawl.md"; sh "$DOC" audit "$K" api | grep -c 'crawl.md  OVERSIZED'; }
+chk "a page 10 % over is kept whole" "$(pg 22000)" "0"
+chk "past 10 % it is to be split   " "$(pg 22100)" "1"
+
+# the yardstick /kairos:create-goal writes: its fixed preamble, run as it stands in the skill
+MS="$BASE/yard"; mkdir -p "$MS/t"
+{ sed -n '/^LOGS=""/,/^judge() {/p' "$ROOT/skills/create-goal/SKILL.md" | sed '$d'
+  echo 'check C1 "fine" true'
+  echo "check C2 'red' sh -c 'i=0; while [ \$i -lt 50 ]; do echo line\$i; i=\$((i+1)); done; exit 3'"
+  echo 'check I1 "red too" sh -c "echo why; exit 1"'; } > "$MS/m.sh"
+MO=$(cd "$MS" && TMPDIR="$MS/t" sh m.sh); ML=$(printf '%s\n' "$MO" | sed -n 's/^C2 FAIL .*  log: //p')
+chk "a FAIL names its log          " "$(printf '%s\n' "$MO" | grep -c 'FAIL.*log: ')" "2"
+chk "…which holds the whole output " "$(wc -l < "$ML" | tr -d ' ')" "50"
+chk "one log directory per run     " "$(ls "$MS/t" | wc -l | tr -d ' ')" "1"
+chk "MEASURE_LOG_DIR is honoured   " "$(cd "$MS" && MEASURE_LOG_DIR="$MS" sh m.sh I1 | sed -n 's/.*log: //p')" "$MS/I1.log"
+rm -rf "${MS:?}/t"; mkdir "$MS/t"; (cd "$MS" && TMPDIR="$MS/t" sh m.sh C1 >/dev/null)
+chk "no FAIL, no file              " "$(ls "$MS/t" | wc -l | tr -d ' ')" "0"
+
+chk "a small spec is not oversized" "$(sh "$DOC" oversized "$K" | grep -c OVERSIZED)" "0"
+awk 'BEGIN{for(i=0;i<60000;i++)printf "x"; print ""}' >> "$K/api/spec.md"
+chk "one 60 KB line is         " "$(sh "$DOC" oversized "$K" | grep -c 'OVERSIZED api/spec.md')" "1"
+
+# ================================================================ 18. delegated autonomy
+printf '\n\033[1m18. Delegated runs — parked work survives, and the finish line does not move\033[0m\n'
+
+PARK="$ROOT/scripts/kairos-park.sh"
+Q="$BASE/park"; mk_workspace "$Q"; mkdir -p "$Q/src"
+printf 'one\ntwo\nthree\n' > "$Q/src/a"; echo gone > "$Q/src/del"; echo '*.log' > "$Q/.gitignore"
+git -C "$Q" add -A; git -C "$Q" commit -qm base
+chk "nothing pending            → refused" "$(sh "$PARK" save "$Q" g1 | cut -c1-8)" "REFUSED:"
+printf 'one\nTWO\nthree\n' > "$Q/src/a"; rm -f "${Q:?}/src/del"; mkdir -p "$Q/new dir"; echo n > "$Q/new dir/é file"
+echo staged > "$Q/src/st"; git -C "$Q" add src/st; echo '*.tmp' >> "$Q/.gitignore"
+echo l > "$Q/x.log"; echo t > "$Q/y.tmp"
+BEFORE=$(git -C "$Q" status --porcelain --untracked-files=all | cut -c4- | sort)
+OUT=$(sh "$PARK" save "$Q" g1 stalled)
+chk "a dirty tree is parked     " "$(printf '%s\n' "$OUT" | head -n1 | cut -c1-10)" "PARKED: g1"
+chk "…tracked files are back    " "$(sed -n 2p "$Q/src/a")/$(cat "$Q/src/del")" "two/gone"
+chk "…untracked ones are gone   " "$({ [ -e "$Q/new dir" ] || [ -e "$Q/src/st" ]; } && echo there || echo gone)" "gone"
+chk "…ignored ones were not touched" "$(cat "$Q/x.log")/$(cat "$Q/y.tmp")" "l/t"
+chk "…one un-ignored by the cleanup is named, not deleted" "$(printf '%s\n' "$OUT" | grep -c 'y.tmp')" "1"
+chk "…the stash was not used    " "$(git -C "$Q" stash list | wc -l | tr -d ' ')" "0"
+rm -f "${Q:?}/y.tmp"
+chk "list names it              " "$(sh "$PARK" list "$Q" | grep -c '^g1 .*stalled')" "1"
+echo dirty > "$Q/z"; chk "restore on a dirty tree    → refused" "$(sh "$PARK" restore "$Q" g1 | cut -c1-8)" "REFUSED:"; rm -f "${Q:?}/z"
+echo other > "$Q/src/b"; git -C "$Q" add -A; git -C "$Q" commit -qm "another goal"
+sh "$PARK" restore "$Q" g1 >/dev/null
+chk "restored on a moved branch, same paths" "$(git -C "$Q" status --porcelain --untracked-files=all | cut -c4- | sort)" "$BEFORE"
+chk "…same content              " "$(sed -n 2p "$Q/src/a")/$(cat "$Q/new dir/é file")" "TWO/n"
+chk "…and nothing staged        " "$(git -C "$Q" diff --cached --name-only | wc -l | tr -d ' ')" "0"
+sh "$PARK" save "$Q" g1 again >/dev/null
+printf 'one\nELSE\nthree\n' > "$Q/src/a"; git -C "$Q" commit -qam conflicting
+chk "a conflict                 → nothing changed, still parked" \
+  "$(sh "$PARK" restore "$Q" g1 | head -n1 | cut -c1-9)/$(git -C "$Q" status --porcelain | wc -l | tr -d ' ')/$(sh "$PARK" list "$Q" | grep -c '^g1 ')" "CONFLICT:/0/1"
+W2="$BASE/park2"; mk_workspace "$W2"; echo v1 > "$W2/cfg"; echo v1 > "$W2/f"; git -C "$W2" add -A; git -C "$W2" commit -qm base
+git -C "$W2" update-index --assume-unchanged cfg; echo mine > "$W2/cfg"; echo x > "$W2/new"
+chk "edits hidden from git      → refused, intact" "$(sh "$PARK" save "$W2" g | cut -c1-8)/$(cat "$W2/cfg")" "REFUSED:/mine"
+git -C "$W2" update-index --no-assume-unchanged cfg; git -C "$W2" rm -q --cached cfg; echo cfg >> "$W2/.gitignore"
+chk "untracked then ignored     → refused, intact" "$(sh "$PARK" save "$W2" g | cut -c1-8)/$(cat "$W2/cfg")" "REFUSED:/mine"
+W3="$BASE/park3"; mk_workspace "$W3"; echo a > "$W3/a"; git -C "$W3" add -A; git -C "$W3" commit -qm base
+echo parked > "$W3/local.db"; sh "$PARK" save "$W3" g >/dev/null
+echo '*.db' > "$W3/.gitignore"; git -C "$W3" add -A; git -C "$W3" commit -qm ignore; echo live > "$W3/local.db"
+chk "restore over an ignored file → refused, intact" "$(sh "$PARK" restore "$W3" g | cut -c1-8)/$(cat "$W3/local.db")" "REFUSED:/live"
+
+git init -q "$Q/nested"; echo x > "$Q/nested/f"
+git -C "$Q/nested" add -A; git -C "$Q/nested" -c user.name=t -c user.email=t@t commit -qm n
+chk "a nested repository        → refused, still there" "$(sh "$PARK" save "$Q" g2 | cut -c1-8)/$(cat "$Q/nested/f")" "REFUSED:/x"
+sh "$PARK" save "$Q" '../x' >/dev/null 2>&1; chk "a slug that is a path      → usage error" "$?" "64"
+
+AM="$ROOT/scripts/kairos-amendment.sh"
+Z="$BASE/amend"; mk_workspace "$Z"; mkdir -p "$Z/g0"
+cat > "$Z/g0/GOAL.md" <<'GOAL'
+# Goal
+- **status**: ready
+| id | assertion | verifier |
+|----|-----------|----------|
+| C1 | the list is sorted | probe: GET /a → 200 |
+| C2 | the tone is formal | judge: rubric — threshold: zero exceptions |
+| C3 | accepts `csv|json` and rejects every other type | test: api |
+| C4 | the panel is judged | test: api -k judge_panel |
+| I1 | no flag | grep |
+GOAL
+cat > "$Z/g0/measure.sh" <<'MEAS'
+BASE=${MEASURE_BASE_URL:-http://localhost:1}
+check() {  # check <id> '<label>' <command>
+  if "$@"; then echo PASS; else echo FAIL; fi
+}
+absent() { ! grep -q "$1" "$2"; }   # absent <pattern> <path>
+# --- contract
+check C1 x sh -c "curl a | grep b"
+judge C2 "the tone is formal
+  threshold: zero exceptions"
+check C3 z true
+check C4 w tests_api -k judge_panel
+# --- invariants
+check I1 y absent f
+printf 'SCORE %s' "$P"
+MEAS
+LOCKED=$(sh "$AM" lock "$Z/g0")
+AN=0   # a fresh copy per case: nothing to remove between two of them
+redo() { AN=$((AN+1)); GX="$Z/case-$AN"; cp -r "$Z/g0" "$GX"; printf '## A1 — C1\n' > "$GX/AMENDMENTS.md"; }
+am() { sh "$AM" check "$GX" $LOCKED 2>&1 | head -n1 | cut -c1-3; }
+redo; sed -i.bak 's#GET /a#GET /b \\\\| x#' "$GX/GOAL.md"; sed -i.bak 's/curl a/curl b/' "$GX/measure.sh"
+chk "a corrected verifier       → ok" "$(am)" "ok:"
+redo; : > "$GX/AMENDMENTS.md";                             chk "…not written down          → refused" "$(am)" "REF"
+redo; sed -i.bak 's/is sorted/exists/' "$GX/GOAL.md";      chk "a reworded assertion       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/zero exc/two exc/' "$GX/GOAL.md";      chk "a softened threshold       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/zero exc/two exc/' "$GX/measure.sh";   chk "…in measure.sh             → refused" "$(am)" "REF"
+redo; sed -i.bak '/^check I1/d' "$GX/measure.sh";          chk "a dropped invariant row    → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^check C1/judge C1/' "$GX/measure.sh"; chk "a check turned into a judge → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^\(check C[134] .\).*/\1 other/' "$GX/measure.sh"; printf '## A1 — C1\n## A2 — C3\n## A3 — C4\n' > "$GX/AMENDMENTS.md"
+chk "a third amended row        → refused" "$(am)" "REF"
+redo; sed -i.bak 's/^check I1 .*/check I1 y true/' "$GX/measure.sh"; chk "a row no heading names     → refused" "$(am)" "REF"
+redo; sed -i.bak 's/ and rejects every other type//' "$GX/GOAL.md"; chk "words after a bare | in an assertion → refused" "$(am)" "REF"
+redo; sed -i.bak 's/threshold: zero/threshold: ten/' "$GX/measure.sh"; chk "a rubric's second line     → refused" "$(am)" "REF"
+redo; sed -i.bak 's/echo FAIL/echo PASS/' "$GX/measure.sh"; chk "the scoring function       → refused" "$(am)" "REF"
+redo; sed -i.bak 's/judge_panel/judge_board/' "$GX/GOAL.md" "$GX/measure.sh"; printf '## A1 — C4\n' > "$GX/AMENDMENTS.md"
+chk "a selector named judge_…   → ok" "$(am)" "ok:"
+redo; sed -i.bak 's/localhost:1/localhost:2/' "$GX/measure.sh"; chk "a wrong default origin     → ok" "$(am)" "ok:"
+
+# ================================================================ 19. the panel's scope
+printf '\n\033[1m19. A goal'"'"'s own notes do not move the scope under a verdict\033[0m\n'
+
+Y="$BASE/panel"; mk_workspace "$Y"; mkdir -p "$Y/pm/goals/g"
+printf -- '- **project_name**: fixture\n- **project_management_dir**: pm\n' > "$Y/spec.md"
+echo old > "$Y/pm/goals/g/STATE.md"; git -C "$Y" add -A; git -C "$Y" commit -qm base
+echo code > "$Y/app.py"; echo 'the contract' > "$Y/pm/goals/g/GOAL.md"
+sdig() { sh "$DIFF" "$Y" . --names --no-token | sed -n 's/^SCOPE-SCOPED-DIGEST: //p'; }
+fdig() { sh "$DIFF" "$Y" . --names --no-token | sed -n 's/^SCOPE-DIGEST: //p'; }
+S0=$(sdig); F0=$(fdig)
+echo NOTE-STATE >> "$Y/pm/goals/g/STATE.md"; mkdir -p "$Y/.playwright-mcp"; echo x > "$Y/.playwright-mcp/a.png"
+for f in EVAL-1.md GATES-2.md MEASURE-3.txt RUN.md AMENDMENTS.md; do echo NOTE-NEW > "$Y/pm/goals/g/$f"; done
+chk "run files leave the scoped digest alone" "$(sdig)" "$S0"
+chk "…and move the full-tree one, which the commit gate reads" "$([ "$(fdig)" != "$F0" ] && echo moved)" "moved"
+FULL=$(sh "$DIFF" "$Y" . --no-token)
+chk "run files are not in the review's diff" "$(printf '%s\n' "$FULL" | grep -c 'NOTE-')" "0"
+chk "…the code and the contract are     " "$(printf '%s\n' "$FULL" | grep -cE '^\+(code|the contract)$')" "2"
+echo more >> "$Y/app.py"
+Y2="$BASE/panel2"; mk_workspace "$Y2"; printf -- '- **project_name**: f\n- **project_management_dir**: ../pm\n' > "$Y2/spec.md"
+echo a > "$Y2/app.py"; git -C "$Y2" add -A; git -C "$Y2" commit -qm base; echo changed > "$Y2/app.py"; echo un > "$Y2/été.py"
+FULL=$(sh "$DIFF" "$Y2" . --no-token)
+chk "a pm dir outside the repo keeps the diff" "$(printf '%s\n' "$FULL" | grep -c '^+changed$')" "1"
+chk "an accented untracked file is in the diff" "$(printf '%s\n' "$FULL" | grep -c '^+un$')" "1"
+chk "code still moves the scoped digest " "$([ "$(sdig)" != "$S0" ] && echo moved)" "moved"
+
+# ================================================================ 20. PRD archival
+printf '\n\033[1m20. A PRD stays while one of its stories is open\033[0m\n'
+
+# The command is taken from the skill itself, so the test fails if the two drift apart.
+PA="$BASE/prdarch"; mkdir -p "$PA/pm/stories"
+prdq() {   # <prd slug> → how many open stories the skill's own command finds
+  awk '/# open stories of one PRD/{on=1} on&&/```/{exit} on' "$ROOT/skills/close-story/references/archival.md" \
+    | sed "s|{WORK}|$PA|g; s|{pm}|pm|g; s|{prd-slug}|$1|g" > "$PA/q.sh"
+  sh "$PA/q.sh" | wc -l | tr -d ' '
+}
+pstory() { printf '# %s\n\n## Meta\n- **Status**: %s\n- **Source PRD**: %s\n\nStatus: backlog in prose\n' "$1" "$2" "$3" > "$PA/pm/stories/$1.md"; }
+pstory STORY-001 backlog     pm/prds/billing.md
+pstory STORY-002 in_progress pm/prds/billing.md
+pstory STORY-003 backlog     pm/prds/usage-billing.md
+printf 'Status: backlog\nSource PRD: billing.md\n' > "$PA/pm/stories/STORY-004.md"
+chk "open stories of the PRD are found      " "$(prdq billing)" "3"
+chk "…not those of a PRD whose name ends alike" "$(prdq usage-billing)" "1"
+chk "a PRD nobody names is free to go       " "$(prdq other)" "0"
+rm -f "$PA/pm/stories/"*.md
+chk "an empty stories directory is no story " "$(prdq billing)" "0"
+
 # ================================================================ verdict
 printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || { printf 'failed:%s\n' "$FAILED_NAMES"; exit 1; }

@@ -86,15 +86,7 @@ out=$(git worktree list 2>/dev/null | tail -n +2); echo "${out:-(none)}"
 
 ### Service specs that have outgrown their budget (see Phase 1d)
 ```!
-BUD=$(grep -m1 -E '^\- \*\*spec_line_budget\*\*:' ./spec.md 2>/dev/null | sed -E 's/.*: *//'); BUD=${BUD:-180}
-ALERT=$((BUD * 3))
-find . -mindepth 2 -maxdepth 3 -name spec.md -not -path './.git/*' -not -path './node_modules/*' 2>/dev/null \
-  | while read -r f; do
-      n=$(wc -l < "$f" 2>/dev/null || echo 0)
-      [ "$n" -gt "$ALERT" ] && printf 'OVERSIZED %s — %s lines (budget %s, x%s)\n' "${f#./}" "$n" "$BUD" "$((n / BUD))"
-      true
-    done
-echo "budget ${BUD}/spec, alert above ${ALERT} — end of list"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-docs.sh" oversized . 2>/dev/null || echo "(none)"
 ```
 
 ### project-management cleanliness (hard gate — see Phase 1)
@@ -173,7 +165,7 @@ Any `MISSING` → **stop**, list them, and print the fix: `git add {pm}/goals/{g
 
 Also warn — never block — when a goal's `measure.sh` names a `localhost:` port outside a `${…:-…}` default: `grep -nE 'localhost:[0-9]+' … | grep -v ':-'`. Such a goal measures the main clone's stack from any tree; Phase 5 says so next to the launch line.
 
-**(d) Service specs that outgrew their budget — offer compaction, block nothing.** Kairos publishes a soft budget of `spec_line_budget` lines per `{service}/spec.md` (default 180) and ships `/kairos:spec {service} compact` to get back under it without losing facts. Every `/kairos:close-story` appends to a spec from its diff, so specs only ever grow — and a command you have to *remember* to run is a command nobody runs.
+**(d) Service specs that outgrew their budget — offer compaction, block nothing.** A spec that keeps its documentation inline grows with every delivery, and `/kairos:spec {service} split` moves it into pages without losing a line ([documentation reference](../../docs/reference/documentation.md)). The soft budget is `spec_line_budget` lines (default 180), measured in bytes too — and a command you have to *remember* to run is a command nobody runs.
 
 **Under `epic_shared`, this is the only place in the workflow that mentions it.** Here and nowhere else, for three reasons, the first decisive:
 
@@ -183,8 +175,8 @@ Also warn — never block — when a goal's `measure.sh` names a `localhost:` po
 
 For each `OVERSIZED` line in the dynamic context above:
 
-> ⚠ `{path}` — {n} lines (budget {b}, ×{k}). Compact before starting the epic? [y/N]
->   → y: run `/kairos:spec {service} compact`, review the diff, commit it on `{spec.default_branch}`, then re-run this command
+> ⚠ `{path}` — {n} lines, {size} KB. {Split it into pages | Compact it} before starting the epic? [y/N]
+>   → y: run `/kairos:spec {service} {split | compact, as the line suggests}`, review the diff, commit it on `{spec.default_branch}`, then re-run this command
 >   → N: continue, nothing is blocked
 
 **This is not a gate.** A refusal continues without comment, and no story, branch or tree depends on the answer. If the session cannot ask — `-p`, or a subagent — **do not ask**: print the list, note that compaction was not offered, and continue.
@@ -261,7 +253,7 @@ fi
 
 Every service, not only the ones some future story will touch — this command does not know the story list, seeding is an idempotent copy of files the repo already ignores, and the superset removes the "the one service I forgot" failure. Re-running overwrites with the main checkout's current version, which is the intended behaviour: the main checkout is the source of truth for runtime files.
 
-**Always, whatever the specs declare: `.claude/settings.local.json`.** It is gitignored and per machine (`docs/permissions.md`), so the worktree does not get it — and it is usually where the operator's allow-list lives. Without it, the session opened in the worktree, and every subagent it spawns, stops on permission prompts the main clone answered long ago: an unattended epic run blocks on the first one.
+**Always, whatever the specs declare: `.claude/settings.local.json`.** It is gitignored and per machine (`docs/reference/permissions.md`), so the worktree does not get it — and it is usually where the operator's allow-list lives. Without it, the session opened in the worktree, and every subagent it spawns, stops on permission prompts the main clone answered long ago: an unattended epic run blocks on the first one.
 
 ```bash
 if [ -f "$REPO_ROOT/.claude/settings.local.json" ]; then
@@ -339,7 +331,7 @@ HOOKD="$GITDIR/kairos-hooks"; mkdir -p "$HOOKD"
 
 {
   echo '#!/bin/sh'
-  echo '# Installed by /kairos:worktree. Stage 2 of the security gate — see docs/gate-receipts.md.'
+  echo '# Installed by /kairos:worktree. Stage 2 of the security gate — see docs/reference/gate-receipts.md.'
   # Chain first, and never replace: a project that already had hooks keeps them. The
   # previous hook reads the ref list on stdin; ours does not, so this order is safe.
   [ -n "$PREV" ] && printf '[ -x "%s/pre-push" ] && "%s/pre-push" "$@"\n' "$PREV" "$PREV"
@@ -435,7 +427,29 @@ When Phase 1(e) found a hard-coded `localhost:` port in a `measure.sh`, print un
 
 Runs **from the main clone**, after the branch has been pushed and the pull request opened. Cardinal rule 2 already refused to run inside a linked worktree, and that refusal is load-bearing here: `git worktree remove .` from inside the tree does not fail, it **deletes the directory the session is running in** and returns 0.
 
-1. **Confirm — this is the only safety net for unpushed work.** Show the path, the branch, `git -C "$WORK" status --porcelain`, and whether the branch is pushed (`git log --oneline {BRANCH} ^origin/{BRANCH}` — if it errors, the branch is not on the remote). **Uncommitted changes, or unpushed commits → stop and ask.** Git checks neither: it refuses a dirty tree but removes one holding unpushed commits without a word. The branch survives that, so the commits are recoverable — but the operator who did not know the tree was going away is not the one who should discover it.
+1. **Confirm — this is the only safety net for unpushed work.** Show the path, the branch, `git -C "$WORK" status --porcelain`, and the commits that exist nowhere else:
+   ```bash
+   git fetch --prune origin
+   if git rev-parse -q --verify "refs/remotes/origin/{BRANCH}" >/dev/null; then git log --oneline "{BRANCH}" "^origin/{BRANCH}"
+   else echo "no remote branch; compared with {spec.default_branch}:"; git log --oneline "{BRANCH}" "^origin/{spec.default_branch}"; fi
+   ```
+   A missing remote branch is the ordinary case after a merge: the host deletes it. Nothing listed → the work is in `{spec.default_branch}`, go on. Commits listed with no remote branch → they may have been squash-merged: ask the host (`gh pr list --head {BRANCH} --state merged --json number,headRefOid`, or the `glab` equivalent), and go on only if a merged pull request's head is exactly `git rev-parse {BRANCH}`. A fetch that failed proves nothing: say so and ask.
+
+   **Uncommitted changes, or commits that are neither pushed nor merged → stop and ask.** Git checks neither: it refuses a dirty tree but removes one holding unpushed commits without a word. The branch survives that, so the commits are recoverable — but the operator who did not know the tree was going away is not the one who should discover it.
+
+   **Then the gitignored files, before anything is removed.** `git worktree remove` deletes them without a word, and nothing brings them back. List those the main clone does not have identically, by key name only — **never print a value**:
+   ```bash
+   git -C "$WORK" -c core.quotePath=false status --porcelain --ignored | sed -n 's/^!! //p' | while IFS= read -r f; do
+     case "$f" in */) echo "dir   $f"; continue ;; esac
+     cmp -s "$f" "$WORK/$f" && continue
+     [ -e "$f" ] && echo "differs $f" || echo "only here $f"
+     case "${f##*/}" in .env*|*.env)
+       { cat "$f" 2>/dev/null; echo "@@"; cat "$WORK/$f"; } | awk '/^@@$/ { n = 1; next } !n { have[$0] = 1; next }
+         !($0 in have) && /^(export )?[A-Za-z_][A-Za-z0-9_]*=/ { sub(/=.*/, ""); print "    " $0 }' ;;
+     esac
+   done
+   ```
+   Dependencies, caches and build output can be made again. So can what Phase 4 seeded and what the setup or env command generated for this tree: ports, project name. Anything else — a key added by hand, notes, a data file, or a difference you cannot explain → **stop and ask**, naming the file and the keys.
 2. **The workspace's teardown command.** When the root spec declares `worktree_teardown_command`, run it from the main clone with the same substitutions as Phase 4.7 — this is what stops the stack `worktree_setup_command` started. It fails → print its output and continue: a stack left running is reported, not a reason to keep the tree.
 3. **Compose project.** Remove the containers and volumes this worktree's tests created:
    ```bash
@@ -488,4 +502,4 @@ Runs **from the main clone**, after the branch has been pushed and the pull requ
 - [ ] The handoff was printed and the run **stopped there** — no epic, wave, story or goal was started.
 - [ ] For `--goal`: every goal was found committed before the tree was created; only ignored paths the goals cite were copied; no `GOAL.md` or `measure.sh` was modified; the launch line names `pursue-goal` for one goal, `pursue-goals {BARE} …` for several.
 - [ ] `worktree_setup_command`, when declared, ran after seeding and its failure stopped the handoff; `worktree_env_command`, when declared, is inside the printed launch line.
-- [ ] For `--teardown`: uncommitted or unpushed work stopped it; only `{WT_ID}-`-prefixed images were removed; no `--force`, no `rm -rf`; the branch was left alone.
+- [ ] For `--teardown`: uncommitted work, commits neither pushed nor merged, or an unexplained gitignored file stopped it before anything was removed; no value of an env file was printed; only `{WT_ID}-`-prefixed images were removed; no `--force`, no `rm -rf`; the branch was left alone.

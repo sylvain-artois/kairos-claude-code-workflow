@@ -11,14 +11,17 @@
    mkdir -p {WORK}/{pm}/done
    git -C {WORK} mv "$STORY_FILE" {pm}/done/
    ```
-2. **PRD archival:** if the story has a `Source PRD`, check whether any *other* open story still references it. Anchor the status match on the frontmatter line (`^Status:`) so prose containing the word "Status" never counts; exclude the just-moved story by scanning only `stories/`:
+2. **PRD archival:** if the story has a `Source PRD`, list the *other* open stories that still name it. Run this as written, `{prd-slug}` being the PRD's file name without `.md`; the just-moved story is out of the way because only `stories/` is read:
    ```bash
-   grep -lE "^Source PRD:.*{prd-basename}" {WORK}/{pm}/stories/*.md 2>/dev/null \
-     | xargs -r grep -lE "^Status:[[:space:]]*(backlog|in_progress)" 2>/dev/null
+   # open stories of one PRD
+   for f in {WORK}/{pm}/stories/*.md; do
+     grep -qE '^(- )?(\*\*)?Source PRD(\*\*)?:(.*[/ ])?{prd-slug}\.md' "$f" 2>/dev/null || continue
+     grep -qE '^(- )?(\*\*)?Status(\*\*)?:[[:space:]]*(backlog|in_progress)' "$f" && echo "$f"
+   done; true
    ```
    - No other open story → `mkdir -p {WORK}/{pm}/done && git -C {WORK} mv {prd_path} {pm}/done/` (skip if already in `done/`).
    - Others remain → leave it, note `"PRD kept — referenced by N open stories."`
-3. **ROADMAP:** in `{pm}/ROADMAP.md`, remove the story row from `In Progress` (or wherever it is found) and add it to `Done`: `| STORY-{NNN} | {Title} | {Size} | {YYYY-MM-DD} |`.
+3. **ROADMAP:** in `{pm}/ROADMAP.md`, remove the story row from wherever it is found and add it to `Done`: `| STORY-{NNN} | {Title} | {Size} | {YYYY-MM-DD} |`.
 4. **Issue mirror** — only if `issue_tracker == github` **and** the story has an `Issue` number. Which action applies depends on whether a PR will close it:
    - **`worktree_mode: in_place` or `epic_shared`** → **do not close it here.** Phase 7.2 puts `Closes #{N}` in the PR body and GitHub closes it at merge. Closing now would close the issue before the code is reviewed. Only drop the in-progress label:
      ```bash

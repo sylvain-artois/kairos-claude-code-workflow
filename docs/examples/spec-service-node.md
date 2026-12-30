@@ -2,8 +2,6 @@
 
 > Next.js dashboard exposing analytics, content drafts, and crawl status to business users of the Acme SaaS platform.
 
-**Last updated**: STORY-038 (2026-05-08)
-
 ## Identity & Commands
 
 - **name**: acme_dashboard
@@ -14,101 +12,18 @@
 - **lint_command**: `pnpm --filter acme_dashboard lint`
 - **review_command**: review-dashboard
 - **suggest_test_plan**: true
-- **security_review**: false
+- **security_review**: true
+- **security_level**: elevated
+- **security_command**: `pnpm --filter acme_dashboard audit --prod`
+- **docs_dir**: acme_dashboard/docs/reference
 
-## Overview
+> In a real spec the section below is not fenced; it is here because this example does not ship the four pages. One of them is shown in [docs-page-example.md](docs-page-example.md).
 
-| | |
-|---|---|
-| **Path** | `acme_dashboard` |
-| **Stack** | TypeScript 5.4, Next.js 15, React 19, tRPC, Prisma, Tailwind |
-| **Entrypoint** | `src/app/layout.tsx` |
-| **Port** | 3000 |
-| **Compose file** | `acme_infrastructure/compose.yml` (service `acme_dashboard_web`) |
+```markdown
+## Documentation
 
-## API / Endpoints
-
-This service exposes tRPC procedures rather than REST. Documented here are the procedure groups (each maps to one router file under `src/server/routers/`).
-
-| Procedure group | Type | Description |
-|---|---|---|
-| `analysis.list` | query | Paginated list of analyses for a business |
-| `analysis.byId` | query | Fetch one analysis with full breakdown |
-| `crawl.trigger` | mutation | Forward a crawl request to `acme_api` |
-| `content.drafts` | query | List generated drafts pending review |
-| `content.publish` | mutation | Mark a draft as published, write back to `acme_api` |
-| `auth.session` | query | Current session info (Clerk-backed) |
-
-REST endpoints are limited to a thin BFF layer:
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/api/health` | Liveness probe used by compose healthcheck |
-| POST | `/api/webhooks/clerk` | Clerk user lifecycle webhook |
-| POST | `/api/webhooks/stripe` | Stripe subscription events |
-
-## Database Tables
-
-| Table | Access | Description |
-|-------|--------|-------------|
-| `users` | READ/WRITE | User accounts (synced from Clerk webhook) |
-| `business_members` | READ/WRITE | Role-based access between users and businesses |
-| `dashboard_settings` | READ/WRITE | Per-user UI preferences |
-| `subscriptions` | READ/WRITE | Stripe subscription state |
-| `analysis_runs` | READ | Owned by `acme_api`; dashboard reads only |
-| `generated_content` | READ | Owned by `acme_api`; publish mutation writes a status field |
-
-## Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | yes | Postgres connection string (shared with `acme_api`) |
-| `ACME_API_URL` | yes | Base URL of the `acme_api` service |
-| `ACME_API_TOKEN` | yes | Service-to-service auth token |
-| `CLERK_PUBLISHABLE_KEY` | yes | Clerk client key |
-| `CLERK_SECRET_KEY` | yes | Clerk server key |
-| `CLERK_WEBHOOK_SECRET` | yes | Webhook signing secret |
-| `STRIPE_SECRET_KEY` | yes | Stripe API key |
-| `STRIPE_WEBHOOK_SECRET` | yes | Stripe webhook signing secret |
-| `NEXT_PUBLIC_POSTHOG_KEY` | no | Client-side analytics |
-
-## Dependencies
-
-**Upstream** (this service calls):
-- `acme_api` (analysis + content APIs)
-- PostgreSQL (shared instance)
-- Clerk (auth)
-- Stripe (billing)
-- PostHog (analytics, optional)
-
-**Downstream** (calls this service):
-- End-user browsers (the only direct consumer)
-- Clerk + Stripe webhook deliverers
-
-## Behavioral Contracts
-
-**WHEN** a tRPC procedure is invoked without a valid Clerk session
-**THEN** the procedure returns `UNAUTHORIZED` before any database access.
-
-**WHEN** `crawl.trigger` is called for a business the current user does not belong to (`business_members` lookup)
-**THEN** the mutation returns `FORBIDDEN` and no request is forwarded to `acme_api`.
-
-**WHEN** a Clerk webhook arrives with an invalid signature
-**THEN** the route returns 400 and logs the event id without modifying the database.
-
-**WHEN** the Next.js server-side renderer cannot reach `acme_api` within 2s
-**THEN** the analysis page falls back to a cached snapshot from the previous render and surfaces a "stale data" banner.
-
-## Known Limitations
-
-- No real-time updates: the dashboard polls every 30s for analysis status — there is no websocket / SSE channel yet.
-- No offline mode; the dashboard requires both `acme_api` and the database to be reachable.
-- Pagination is offset-based on `analysis_runs` and degrades past ~10k rows per business.
-- Mobile layout is functional but not the primary target — design QA is desktop-first.
-
-## File Outputs
-
-| Path | Format | Description |
-|------|--------|-------------|
-| `.next/` | build artifact | Standard Next.js production build output |
-| `public/exports/{business_id}/{date}.csv` | CSV | On-demand CSV export of analysis history, generated by the export action and retained 7 days |
+- [Analyses](docs/reference/analyses.md): listing and reading analyses, the cached snapshot when the API is slow, polling, CSV exports
+- [Content](docs/reference/content.md): drafts, publishing, who may publish
+- [Accounts](docs/reference/accounts.md): sessions, business membership, Clerk and Stripe webhooks, signature failures
+- [Running it](docs/reference/running.md): environment variables, health check, ports, upstream services
+```

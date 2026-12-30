@@ -90,7 +90,7 @@ if [ -n "$KBASE" ]; then
     || _die "base '$KBASE' does not resolve in $WORK. For origin/HEAD, run: git -C $WORK remote set-head origin -a"
   MB=$(git -C "$WORK" merge-base "$KBASE" HEAD 2>/dev/null) || MB=""
   [ -n "$MB" ] || _die "no merge base between $KBASE and HEAD in $WORK"
-  FILES=$(git -C "$WORK" diff --name-only --no-renames "$MB" HEAD ${SPEC:+-- "$SPEC"} 2>/dev/null)
+  FILES=$(git -C "$WORK" -c core.quotePath=false diff --name-only --no-renames "$MB" HEAD ${SPEC:+-- "$SPEC"} 2>/dev/null)
   NFILES=$(printf '%s\n' "$FILES" | grep -c '^..*$' || true)
 
   NONCE=""
@@ -124,7 +124,21 @@ DIGEST=$(_digest "$WORK")
 
 # The pending change set, exactly as the digest defines it — so that what a gate reads
 # and what a receipt certifies can never be two different things.
-ALLFILES=$(_changed_paths "$WORK")
+#
+# Minus a goal run's own notes. The orchestrator and the evaluator write them while a gate
+# reads the tree, so for a service at the repository root (path ".") they would move the
+# scoped digest under a verdict nobody invalidated. The contract itself — GOAL.md and
+# measure.sh — stays in scope, and so does everything in the full-tree digest above.
+PMDIR=$(_pm_dir "$WORK")
+_run_file() {
+  case "$1" in
+    "$PMDIR"/goals/*/STATE.md|"$PMDIR"/goals/*/RUN.md|"$PMDIR"/goals/*/AMENDMENTS.md) return 0 ;;
+    "$PMDIR"/goals/*/MEASURE-*.txt|"$PMDIR"/goals/*/EVAL-*.md|"$PMDIR"/goals/*/GATES-*.md) return 0 ;;
+    .playwright-mcp/*) return 0 ;;     # the browser's stray, never staged
+  esac
+  return 1
+}
+ALLFILES=$(_changed_paths "$WORK" | while IFS= read -r p; do _run_file "$p" || printf '%s\n' "$p"; done)
 NALL=$(printf '%s\n' "$ALLFILES" | grep -c '^..*$' || true)
 if [ -n "$SPEC" ]; then
   # The case patterns are parenthesized — `("$SPEC"|…)` rather than `"$SPEC"|…)`.
@@ -166,6 +180,21 @@ SDIGEST=$(
     else printf 'deleted %s\n' "$p"; fi
   done | LC_ALL=C sort | _sha256)
 
+# The pathspecs of the tracked diff. git refuses one that leaves the repository, and a
+# project-management directory may (multi-repo layouts): the run files are not in this diff then.
+set -- "${SPEC:-.}"
+case "$PMDIR" in
+  (/*|..|../*) ;;
+  (*) for r in STATE.md RUN.md AMENDMENTS.md 'MEASURE-*.txt' 'EVAL-*.md' 'GATES-*.md'; do
+        set -- "$@" ":(exclude,glob)$PMDIR/goals/**/$r"
+      done ;;
+esac
+# Asked once before the token is minted: a diff that fails must never look like an empty one.
+if [ "$HEADSHA" != "(unborn)" ]; then
+  git -C "$WORK" diff HEAD --no-renames --quiet -- "$@" >/dev/null 2>&1
+  [ $? -le 1 ] || _die "git diff failed in $WORK for: $*"
+fi
+
 NONCE=""
 if [ "$TOKEN" -eq 1 ] && [ "${NFILES:-0}" -gt 0 ]; then
   NONCE=$(_nonce)
@@ -199,18 +228,15 @@ fi
 # case here, so every invocation is guarded.
 {
   if [ "$HEADSHA" != "(unborn)" ]; then
-    if [ -n "$SPEC" ]; then
-      git -C "$WORK" diff HEAD --no-renames -- "$SPEC" 2>/dev/null || true
-    else
-      git -C "$WORK" diff HEAD --no-renames 2>/dev/null || true
-    fi
+    git -C "$WORK" diff HEAD --no-renames -- "$@" 2>/dev/null || true
   else
     git -C "$WORK" diff --staged --no-renames 2>/dev/null || true
   fi
 
-  git -C "$WORK" ls-files --others --exclude-standard ${SPEC:+-- "$SPEC"} 2>/dev/null \
+  git -C "$WORK" -c core.quotePath=false ls-files --others --exclude-standard ${SPEC:+-- "$SPEC"} 2>/dev/null \
   | while IFS= read -r u; do
       [ -n "$u" ] || continue
+      _run_file "$u" && continue
       git -C "$WORK" diff --no-index -- /dev/null "$u" 2>/dev/null || true
     done
 } > "${TMPDIR:-/tmp}/kairos-diff.$$" 2>/dev/null

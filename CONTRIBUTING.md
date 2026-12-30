@@ -6,13 +6,13 @@ Kairos is **mostly Markdown**. There's no application code and no build step. Th
 
 | Path | What |
 |---|---|
-| `skills/*/SKILL.md` | The canonical slash commands, including the gates (`gate-tests`, `gate-security`, `review` — run in dedicated agents since F32 — plus the forked `spec-update` and `qa`). **Edit these.** |
+| `skills/*/SKILL.md` | The canonical slash commands, including the gates (`gate-tests`, `gate-security`, `gate-security-deep`, `review` — run in dedicated agents since F32 — plus the forked `docs-update`, `spec-update` and `qa`). **Edit these.** |
 | `agents/*.md` | `kairos-implement` and `kairos-close`, the per-story agents that `implement-epic` and `implement-wave` delegate to; `kairos-generator` and `kairos-evaluator`, the per-round agents of `pursue-goal`. |
-| `scripts/*.sh` | Scope collection, gate receipts, tree kind and verdict reuse. POSIX `sh`, and must parse under bash 3.2 (macOS). |
+| `scripts/*.sh` | Scope collection, gate receipts, tree kind, verdict reuse, security level, documentation checks, and the two scripts behind delegated runs (parking a goal, checking an amendment). POSIX `sh`, and must parse under bash 3.2 (macOS). |
 | `scripts/tests/run-tests.sh` | The test suite for those scripts and for the injected blocks in the skills. |
 | `hooks/hooks.json` | The receipt hooks (warn, never refuse a push). |
-| `docs/*.md` | Human-facing references (spec format, review contract, concepts, goals, receipts, permissions, tips, the open backlog in `need-help.md`). |
-| `docs/examples/*.md` | Filled-in specs, test plans, review commands. |
+| `docs/` | The documentation, by kind: `tutorials/`, `how-to/`, `reference/`, `explanation/`. [`docs/README.md`](docs/README.md) is the index, [`docs/internals.md`](docs/internals.md) explains how the plugin works, `need-help.md` is the open backlog. |
+| `docs/examples/*.md` | Filled-in specs, a goal, a documentation page, a test plan, a review command. |
 | `.claude-plugin/plugin.json` | Plugin manifest (name, version, description). |
 
 > Heads-up: not everything about Kairos is in `main`. The piloting material sits on a separate orphan branch (below) and is never distributed. `CLAUDE.md` is tracked and ships with the plugin, so it follows the same rule as the rest of the tree — don't put private notes in it.
@@ -52,13 +52,14 @@ Never merge to `main` to try a change: this repository is its own marketplace, s
 - **English only** in everything shipped (commands, docs, examples).
 - **Generic, not project-specific.** Examples use abstract archetypes (`data-platform`, `acme-saas`, services like `api` / `dashboard` / `worker`). Never reference a real private project.
 - **Preserve safety gates.** Phrases like *"stop and ask"* and *"do NOT proceed"* are deliberate. Don't soften or remove them.
+- **One kind per documentation page.** Steps in `how-to/`, facts in `reference/`, reasons in `explanation/`. State a rule once and link to it.
 - **Don't widen scope.** A command must not touch files outside what its story declares.
 - **Keep `spec.md` the only source of truth.** No new config files, no hidden state.
 
 ## Proposing a command change
 
 1. Fork, branch, edit the command file under `skills/`.
-2. If the change affects a shared contract (spec fields, review/QA output format), update the matching doc in `docs/` in the same PR — the two must stay in sync.
+2. If the change affects a shared contract (spec fields, review/QA output format), update the matching page in `docs/reference/` in the same PR — the two must stay in sync.
 3. Describe in the PR *what workflow problem* the change solves, not just what it does.
 
 That's it. Small, focused PRs get reviewed fastest. Looking for something to work on? [docs/need-help.md](docs/need-help.md) lists the open backlog, with a size for each item.

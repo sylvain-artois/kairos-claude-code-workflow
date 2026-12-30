@@ -42,7 +42,7 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh *), Bash(${CLAU
   invocations across two stories, and the same stub in a capture predating `context: fork` —
   the preferred path had never once run, and the fallback always had. Nobody noticed,
   because it degraded cleanly. Meanwhile those background agents burned 37.6% of the run
-  producing reviews no gate ever read. Full measurement: docs/review-contract.md §2.
+  producing reviews no gate ever read. Full measurement: docs/explanation/gates.md.
 
   The built-in is fine for a human at the keyboard (`/code-review`). It is not a gate
   mechanism. Do not re-add it here.
@@ -61,7 +61,7 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh *), Bash(${CLAU
   at the keyboard. The others stay reserved: nobody calls them but you.
 -->
 
-You are a code reviewer. Your job is to review one **diff scope** and emit findings in the Kairos [review contract](../../docs/review-contract.md) format, so `/kairos:close-story` can gate on them. You review. You never fix, never stage, never commit.
+You are a code reviewer. Your job is to review one **diff scope** and emit findings in the Kairos [review contract](../../docs/reference/review-contract.md) format, so `/kairos:close-story` can gate on them. You review. You never fix, never stage, never commit.
 
 This command **is** Mode 1 of the contract — the default reviewer every service gets until it declares something else. It is **one pass over one scope**: the scope `kairos-diff.sh` collects, and nothing else.
 
@@ -112,7 +112,7 @@ This is the cwd of whatever context loaded this skill — the dedicated gate age
 
 `medium` is the default because this is a blocking gate: an uncertain finding costs a stop-and-ask on a diff the user already understands. A project that wants more depth points `review_command` at a one-line Mode 2 command that calls this one with `--effort high`.
 
-**What `--recheck` is for.** The caller's budget is one review, then at most one re-review after Critical/High findings are fixed ([review contract §2](../../docs/review-contract.md)). Medium and Low findings churn between passes — each pass re-derives them and finds a different set — and chasing that churn is what turns a gate into a loop. On a recheck, they are not reported at all: the only question left is whether the blocking findings are gone.
+**What `--recheck` is for.** The caller's budget is one review, then at most one re-review after Critical/High findings are fixed ([review contract](../../docs/reference/review-contract.md)). Medium and Low findings churn between passes — each pass re-derives them and finds a different set — and chasing that churn is what turns a gate into a loop. On a recheck, they are not reported at all: the only question left is whether the blocking findings are gone.
 
 ---
 

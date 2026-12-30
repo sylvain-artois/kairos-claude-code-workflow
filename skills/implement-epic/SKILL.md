@@ -311,7 +311,7 @@ This is the deferred tail of `close-story` for the epic's **last** story — but
 
 `close-story` Phase 2.5 ran stage 1 per story, against each story's **pending** diff. Stage 2 is the other half and neither replaces the other: the whole branch, `origin/HEAD...`, which is finally the right scope once every story is committed. The per-story closers were told to skip Phase 7, so **this is the only place stage 2 can happen** in an epic run.
 
-Skip the phase when no service in the run declares `security_review: true`, and record the skip rather than passing over it silently.
+Skip the phase when `kairos-security.sh level {WORK} {service.path}` answers `off` for every service in the run, and record the skip rather than passing over it silently.
 
 Otherwise, **first mint the scope token yourself** — the native skill cannot quote one, and a receipt without it is refused:
 
@@ -325,7 +325,7 @@ Hold its `SCOPE-TOKEN`. `SCOPE-ERROR` (usually `origin/HEAD` unset: `git -C {WOR
 >
 > Run the built-in `security-review` skill from `{WORK}` over the branch diff (`origin/HEAD...`). Report findings with their `* Severity:` fields, each citing the file it was found in. Change nothing: no edit, no commit, no push.
 
-Apply the same severity gate `close-story` Phase 2.5 applies — **any High or Critical stops the push**; Medium/Low are listed and the user decides. Then write the receipt with `--mechanism native-skill --scope-token {the token you minted}` — written on declaration, with no token and no files, it certified nothing ([F12](references/modes-and-gates.md)); `--write` now refuses that form. A commit landing between the mint and the receipt makes the token stale: mint again and re-run the pass. **A push is never refused by the hook; this gate is what refuses it.**
+Apply the same severity gate `close-story` Phase 2.5 applies — **any High or Critical stops the push**, and any Medium when a service of the run is `hardened`; Medium/Low are listed and the user decides. Then write the receipt with `--mechanism native-skill --scope-token {the token you minted}` — written on declaration, with no token and no files, it certified nothing ([F12](references/modes-and-gates.md)); `--write` now refuses that form. A commit landing between the mint and the receipt makes the token stale: mint again and re-run the pass. **A push is never refused by the hook; this gate is what refuses it.**
 
 **When something must be fixed, propose the fix, ask, then delegate it.** The question takes the Phase 2 form (`⛔ … · Proposed fix: … · go / skip / abort`); nothing is spawned before the answer. On `go`, spawn a **fresh** `kairos:kairos-implement` for the file(s) the finding cites, then a `kairos:kairos-close` to gate and commit it, exactly as a story would be — then re-run 4.0 **once**. Still High/Critical → stop and ask; no third pass.
 

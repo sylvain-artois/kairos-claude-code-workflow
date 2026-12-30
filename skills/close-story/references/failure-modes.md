@@ -14,7 +14,7 @@ Each **stops the flow before any commit** unless stated otherwise:
 - **`--write` refuses a receipt** → re-run the gate, or record `--skipped`/`--override`. Never work around it.
 - **Diff outside `Impacted Services`** → scope-creep gate; stop and ask.
 - **Changes outside `STORY_PATHS` at Phase 3/6** → never `-A`; hand to your caller.
-- **`spec-update` returns `ERROR`** → sha and services table disagree. Stop and ask.
+- **`docs-update` or `spec-update` returns `ERROR`** → sha and services table disagree. Stop and ask.
 - **In the main clone or another epic's worktree** → stop, do not commit.
 - **Push deferred or failing** → note it, leave branch and worktree; re-run resumes at Phase 7. **Not a gate.**
 - **Asked to remove the worktree** → decline; print the `--teardown` line.

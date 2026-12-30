@@ -68,7 +68,7 @@ Note from each impacted `{path}/spec.md`: `test_command`, `worktree_test_command
 
 ## Phase 2 — Per-service gates (tests → QA → review)
 
-**Gates**, before any commit, for every service in `IMPACTED`. **(a), (c) and 2.5 each run in a dedicated agent** (F32) told to invoke the Skill `kairos:{gate}` from `{WORK}` with the args below and change nothing — never in your own context: you authored the change. (b) and `spec-update` stay forked. **1 service → one agent; ≥ 2 → in parallel.** **Green counts only once `kairos-verdict.sh check` confirms the recorded verdict for this scope** ([commands](references/gates-detail.md)); unconfirmed → one re-run in a fresh agent, else **stop and ask**, no receipt.
+**Gates**, before any commit, for every service in `IMPACTED`. **(a), (c) and 2.5 each run in a dedicated agent** (F32) told to invoke the Skill `kairos:{gate}` from `{WORK}` with the args below and change nothing — never in your own context: you authored the change. (b) and Phase 4 stay forked. **1 service → one agent; ≥ 2 → in parallel.** **Green counts only once `kairos-verdict.sh check` confirms the recorded verdict for this scope** ([commands](references/gates-detail.md)); unconfirmed → one re-run in a fresh agent, else **stop and ask**, no receipt.
 
 **(a) Unit tests.** `/kairos:gate-tests {service} --from {WORK} --story STORY-{NNN}`, adding `--worktree-id epic-{EPIC_SLUG}` under `worktree_mode: epic_shared`. **A `FAIL` or `BLOCKED` verdict → stop and ask.** Do NOT proceed to commit. The story stays `in_progress`.
 
@@ -80,7 +80,7 @@ Note from each impacted `{path}/spec.md`: `test_command`, `worktree_test_command
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-diff.sh" {WORK} {service.path}
 ```
 
-Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-contract.md): `{service.review_command}` unset **or** still the `<TODO…>` placeholder → `/kairos:review {service.path} --from {WORK} --story STORY-{NNN}`; `skip` → opt-out; a slash command or script path → those modes.
+Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/reference/review-contract.md): `{service.review_command}` unset **or** still the `<TODO…>` placeholder → `/kairos:review {service.path} --from {WORK} --story STORY-{NNN}`; `skip` → opt-out; a slash command or script path → those modes.
 > A story path under no impacted `{path}` (`{pm}/` aside) → **one** `/kairos:review .` pass, token from `kairos-diff.sh {WORK}` — never two pathspecs ([why](references/gates-detail.md)).
 > **`--from {WORK}` is not optional** ([why](references/gates-detail.md)).
 > **Budget per service: one review, then one `--recheck` at most.** Only Critical/High may be fixed here. Still Critical/High after the recheck → **stop and ask**; no third pass. **Medium/Low go in the summary, never fixed here** ([why](references/gates-detail.md)).
@@ -90,7 +90,7 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 
 **(e) Leave a receipt.** (a)–(c) green **and confirmed** for **every** service → `review` receipt, `--mechanism kairos-agent`, with (c)'s `SCOPE-TOKEN`. All services on `review_command: skip` → `--skipped "<reason>"`, no token. Commands: [`references/security-gate.md`](references/security-gate.md).
 
-> **Never work around a refused receipt.** `--write` refuses a `passed` receipt with no token, `enforce` denies the commit — else a gate that ran and one that never ran leave the same artefact ([why](../../docs/review-contract.md)). Re-run the gate, or record `--skipped`/`--override`. Script missing → `gate receipts: unavailable`, continue.
+> **Never work around a refused receipt.** `--write` refuses a `passed` receipt with no token, `enforce` denies the commit — else a gate that ran and one that never ran leave the same artefact ([why](../../docs/reference/review-contract.md)). Re-run the gate, or record `--skipped`/`--override`. Script missing → `gate receipts: unavailable`, continue.
 
 **All gates green for all services → proceed to Phase 2.5.**
 
@@ -100,7 +100,7 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 
 **After** the Phase 2 gates, **before** any commit.
 
-`OPTED_IN` = services in `IMPACTED` with `security_review: true`. Empty, or empty diff for all → **skip the phase and record the skip** (`--skipped`), never pass it over silently.
+`OPTED_IN` = services in `IMPACTED` whose level is not `off`: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/kairos-security.sh" level {WORK} {path}` (`ERROR`, or `lowered {WORK} {path} HEAD` answering `LOWERED` → **stop and ask**). Empty, or empty diff for all → **skip the phase and record the skip** (`--skipped`), never pass it over silently.
 
 ### Stage 1 — this story, before the commit
 
@@ -108,14 +108,14 @@ Hold its `SCOPE-TOKEN`. Review it per the [review contract](../../docs/review-co
 /kairos:gate-security {WORK} {opted-in path, or omit for the whole tree}
 ```
 
-Spawned as a dedicated agent (Phase 2 rule). It scopes itself via `kairos-diff.sh` (staged, unstaged **and untracked**) and ends with a `SCOPE-TOKEN`.
+Spawned as a dedicated agent (Phase 2 rule). **From `elevated`, `/kairos:gate-security-deep` runs beside it** ([args, per level](references/security-gate.md)). It scopes itself via `kairos-diff.sh` (staged, unstaged **and untracked**) and ends with a `SCOPE-TOKEN`.
 
 **Attribute** findings by the file cited, **drop those outside `OPTED_IN` paths**, **read `* Severity:` fields, not headers** (no `## High` section, no Critical):
 
 - **Any High (or Critical) → stop and ask.** Do NOT commit; story stays `in_progress`.
-- **Medium / Low only → list them and prompt** before continuing.  · **Clean → continue.**
+- **Medium / Low only → list them and prompt** before continuing. Subagent: `hardened` + Medium → `BLOCKED`.  · **Clean → continue.**
 - **`SCOPE-ERROR`, skill unavailable, or no token → the gate did not run.** Interactive → **stop and ask**. Non-interactive (subagent of an epic/wave run) → return `BLOCKED: security gate could not run — {reason}` **without committing**.
-- **Never substitute your own pass for the skill** — a false green, and futile: no token, no receipt ([review contract §7](../../docs/review-contract.md)).
+- **Never substitute your own pass for the skill** — a false green, and futile: no token, no receipt ([contract](../../docs/reference/review-contract.md)).
 
 Clear and store-confirmed, or medium/low acknowledged → receipt: `--mechanism kairos-agent --scope-token {from the report}`.
 
@@ -141,13 +141,13 @@ Hold its sha as `SRC_SHA` — Phase 4 needs it. → [`references/commits-and-spe
 
 ---
 
-## Phase 4 — Update per-service `spec.md` from the diff
+## Phase 4 — Update each service's documentation from the diff
 
 **Targets come from the commit, not from `IMPACTED`**: services in `IMPACTED` with a `{path}/spec.md` **and** a file under `{path}` in `git -C {WORK} show --name-only --format= {SRC_SHA}`. One with no file there is skipped, not an error. **Zero targets while the commit touched files → say so, naming the unmatched paths**; a note, not a gate ([why](references/commits-and-specs.md)).
 
-Each → `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN} --since {SRC_SHA}`. **≥ 2 → in parallel; 1 → inline.** No subagent wrapper — same as Phase 2.
+Each → `kairos-docs.sh resolve {WORK} {path}`, then what its `MODE` names ([table](references/commits-and-specs.md)): `pages` → `/kairos:docs-update {service} --from {WORK} --unit STORY-{NNN} --since {SRC_SHA}`; `inline` → `/kairos:spec-update {service} --from {WORK} --story STORY-{NNN} --since {SRC_SHA}`; else the project's own `docs_command`. `kairos-docs.sh begin {WORK}` first; **≥ 2 → in parallel**; then `kairos-docs.sh check {WORK}`: `OUTSIDE` → **stop and ask**.
 
-> **`--since` is not optional** — Phase 3 committed, so a fork finding its own scope reports a false `SKIP`. `ERROR` = sha and table disagree: **stop and ask**.
+> **`--since` is not optional** — Phase 3 committed, so a fork finding its own scope reports a false `SKIP`. `ERROR` → **stop and ask**.
 
 ---
 
@@ -174,7 +174,7 @@ Run it from the workspace root (`worktree_pm_derive_command` under `epic_shared`
 Commit the archival + spec changes together:
 
 ```bash
-git -C {WORK} add -- {pm} {updated spec paths} && git -C {WORK} commit -m "docs(stories): close STORY-{NNN} — {title}
+git -C {WORK} add -- {pm} {updated spec and docs paths} && git -C {WORK} commit -m "docs(stories): close STORY-{NNN} — {title}
 
 🤖 Generated with Claude Code"
 ```

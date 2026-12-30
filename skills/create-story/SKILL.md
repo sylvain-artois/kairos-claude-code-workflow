@@ -175,9 +175,9 @@ For each validated story, write a file at `{spec.project_management_dir}/stories
 **Branch field**: `feature/epic-{epic-slug}` (single shared branch per epic, matching the worktree convention). Stories of the same epic carry the same `Branch` value.
 > **It is a convention, not a fact, and it is written before any run exists.** Under `worktree_mode: off` — or any run passing `worktree_mode:off` — the epic is committed on the branch already checked out, and this field then names a branch that was never created. It is declarative: nothing reads it to decide where to commit (`implement-epic` resolves the branch itself, in Preflight). Downstream mirrors that *display* it can therefore show a branch that does not exist, so `/kairos:close-story` rewrites it to the branch the story was actually committed on. Do not remove the field and do not leave it blank here — at creation time the epic convention is the best available answer.
 
-**Depends on field**: the stories that must be `done` before this one can start, as comma-separated ids — `STORY-012, STORY-015`. This is the execution half of the dependency graph: `/kairos:implement-story` refuses to start while one of them is open, and `/kairos:implement-epic` topologically sorts on it. The PRD's `depends_on` is the planning half, one level up ([docs/dependencies.md](../../docs/dependencies.md)). **Always write the line, even when empty** — like `Issue`, it is a stable optional field. Never write a reverse `blocks` field, and never edit the story you depend on: that direction is derived.
+**Depends on field**: the stories that must be `done` before this one can start, as comma-separated ids — `STORY-012, STORY-015`. This is the execution half of the dependency graph: `/kairos:implement-story` refuses to start while one of them is open, and `/kairos:implement-epic` topologically sorts on it. The PRD's `depends_on` is the planning half, one level up ([docs/reference/stories.md](../../docs/reference/stories.md)). **Always write the line, even when empty** — like `Issue`, it is a stable optional field. Never write a reverse `blocks` field, and never edit the story you depend on: that direction is derived.
 
-**Serves field**: the ids of the host project's own requirement vocabulary that this story contributes to, comma-separated — `F01-L1, T-12`, `OKR-3.2`, `SOC2-CC6.1`, whatever the host uses. It is the **outward** edge of the story: where `Depends on` points inward at other stories Kairos manages, `Serves` points at a vocabulary that predates Kairos and outlives it — feature lots, hardening tasks, OKRs, compliance controls, spec sections. **Kairos never resolves, never interprets, and never validates these ids** (cardinal rule 8): an id in `Serves` is an opaque token, its meaning lives in the host repo, and if the host wants the ids checked that is a test in the host repo. **Always write the line, even when empty** — like `Issue`, it is a stable optional field. What a host derives from it — "which requirements are done" in one pass over the story files — is in [docs/dependencies.md](../../docs/dependencies.md).
+**Serves field**: the ids of the host project's own requirement vocabulary that this story contributes to, comma-separated — `F01-L1, T-12`, `OKR-3.2`, `SOC2-CC6.1`, whatever the host uses. It is the **outward** edge of the story: where `Depends on` points inward at other stories Kairos manages, `Serves` points at a vocabulary that predates Kairos and outlives it — feature lots, hardening tasks, OKRs, compliance controls, spec sections. **Kairos never resolves, never interprets, and never validates these ids** (cardinal rule 8): an id in `Serves` is an opaque token, its meaning lives in the host repo, and if the host wants the ids checked that is a test in the host repo. **Always write the line, even when empty** — like `Issue`, it is a stable optional field. What a host derives from it — "which requirements are done" in one pass over the story files — is in [docs/reference/stories.md](../../docs/reference/stories.md).
 
 **Issue field**: the number of the mirrored GitHub issue (`#42`). **Always write the line, even when left empty** — it is a stable optional field, and Phase 4.5 or `/kairos:sync-pm` fills it in later without having to rewrite the Meta block. Leave it empty here; never invent a number.
 
@@ -281,22 +281,17 @@ Path: `{spec.project_management_dir}/ROADMAP.md`.
    | Story | Title | Size | Priority | Source PRD |
    |-------|-------|------|----------|------------|
 
-   ## In Progress
-
-   | Story | Title | Size | Priority | Source PRD |
-   |-------|-------|------|----------|------------|
-
    ## Done
 
-   | Story | Title | Size | Priority | Source PRD |
-   |-------|-------|------|----------|------------|
+   | Story | Title | Size | Closed |
+   |-------|-------|------|--------|
    ```
 
 2. **Append one row per new story** under the **"To Prioritize"** section:
 
    `| STORY-{NNN} | {Title} | {Size} | {Priority} | {relative path to PRD} |`
 
-   Do not touch other sections (`In Progress`, `Done`) — those are maintained by `/kairos:implement-story` and `/kairos:close-story`.
+   Do not touch any other section: `/kairos:close-story` moves the row to `Done`. A roadmap has no "in progress" list, because the story file's `Status` says it.
 
 ### Phase 4.5 — Mirror the stories as GitHub issues (only if `issue_tracker == github`)
 
